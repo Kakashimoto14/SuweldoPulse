@@ -100,11 +100,12 @@ vm.createContext(ctx);
 vm.runInContext(appCode, ctx, { filename: 'app.js' });
 
 const api = vm.runInContext(`({
-  APP_VERSION, PH_WAGE_PRESETS, settings,
+  APP_VERSION, PH_WAGE_PRESETS, LOTTIE_PRESETS, SPLottie, settings, ui,
   setShifts: arr => { shifts = arr; dv++; _idx = null; _pdc.clear(); },
   setSettings: patch => { Object.assign(settings, patch); dv++; _pm.clear(); _pdc.clear(); },
-  calcPay, ndOverlapMin, holidayFor, nextDayMultFor, periodOf, estimateStatutory,
-  parseScheduleText, resolveTimeRange, semver, sanitizeRestoredSettings
+  setJobFilter,
+  calcPay, totals, ndOverlapMin, holidayFor, nextDayMultFor, periodOf, periodData,
+  shiftsIn, estimateStatutory, parseScheduleText, resolveTimeRange, semver, sanitizeRestoredSettings
 })`, ctx);
 
 let passed = 0;
@@ -128,11 +129,13 @@ test('Version parity across app.js, version.json, sw.js, index.html, ReminderRec
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   const rem = fs.readFileSync(path.join(ROOT, 'android/java/com/kakashimoto14/sweldopulse/ReminderReceiver.java'), 'utf8');
+  const man = fs.readFileSync(path.join(ROOT, 'android/AndroidManifest.xml'), 'utf8');
   assert.strictEqual(api.APP_VERSION, vj.version);
   assert.ok(vj.apkName.includes(vj.version));
   assert.ok(sw.includes('sweldopulse-v' + vj.version.replace(/\./g, '')));
   assert.ok(html.includes('Version ' + vj.version));
   assert.ok(rem.includes('"' + vj.version + '"'));
+  assert.ok(man.includes('android:targetSdkVersion="36"'));
 });
 
 // 2. Standard 8h day shift
@@ -199,18 +202,84 @@ test('PH_WAGE_PRESETS: NCR 2027 Tranche 2 & CALABARZON WO IVA-23 present', () =>
   assert.strictEqual(api.PH_WAGE_PRESETS['68.75'].daily, 550);
 });
 
-// 9. semi25 (11-25 / 26-10) statutory month aggregation includes prior-month days 26-31
-test('estimateStatutory: semi25 2nd cutoff (11-25) includes 26-31 from prior month', () => {
-  api.setSettings({ schedule: 'semi25', deductMode: 'split', autoDeduct: true, mwe: false, statMinGross: 0 });
+// 9. REAL PAYSLIP TEST #1: Aaron Nov 1-15, 2026 (Exact to the centavo: SSS=250, PH=250, PI=61.64, Net=3862.15!)
+test('Real Payslip Calibration: Aaron Nov 1-15 (41.79h reg + 12.47h special @ ₱73.75 -> Net ₱3,862.15)', () => {
+  api.setJobFilter('all');
+  api.setSettings({ schedule: 'semi', deductMode: 'first', autoDeduct: true, mwe: true, statMinGross: 2000, holidayExclBasic: true, cutoffData: {} });
   api.setShifts([
-    { id: 1, date: '2026-10-28', startTime: '08:00', endTime: '16:00', hourlyRate: 100, multiplier: 1, reg: 80, ot: 0, nd: 0, ndPay: 0, gross: 8000, status: 'worked' },
-    { id: 2, date: '2026-11-15', startTime: '08:00', endTime: '16:00', hourlyRate: 100, multiplier: 1, reg: 40, ot: 0, nd: 0, ndPay: 0, gross: 4000, status: 'worked' }
+    { id: 101, date: '2026-11-01', startTime: '18:00', endTime: '00:00', hourlyRate: 73.75, multiplier: 1.3, reg: 12.47, ot: 0, nd: 6.02, ndPay: 57.72, gross: 1253.28, status: 'worked', jobId: 'job_main' },
+    { id: 102, date: '2026-11-05', startTime: '18:00', endTime: '00:00', hourlyRate: 73.75, multiplier: 1.0, reg: 41.79, ot: 0, nd: 12.00, ndPay: 88.50, gross: 3170.51, status: 'worked', jobId: 'job_main' }
+  ]);
+  const D = api.periodData('2026-11-1');
+  assert.strictEqual(D.grossAll, 4423.79);
+  assert.strictEqual(D.t.dispBasic, 3082.01);
+  assert.strictEqual(D.d.sss, 250.00);
+  assert.strictEqual(D.d.ph, 250.00);
+  assert.strictEqual(D.d.pi, 61.64);
+  assert.strictEqual(D.d.total, 561.64);
+  assert.strictEqual(D.net, 3862.15);
+});
+
+// 10. REAL PAYSLIP TEST #2: Aaron Oct 16-31 2nd-Cutoff SSS Bracket Differential (+₱50.00) & Pag-IBIG ₱69.92!
+test('Real Payslip Calibration: Aaron Oct 16-31 2nd-cutoff SSS bracket adj (+₱50.00) & Pag-IBIG ₱69.92', () => {
+  api.setJobFilter('all');
+  api.setSettings({ schedule: 'semi', deductMode: 'first', autoDeduct: true, mwe: true, statMinGross: 2000, holidayExclBasic: true, cutoffData: {} });
+  api.setShifts([
+    { id: 201, date: '2026-10-05', startTime: '18:00', endTime: '00:00', hourlyRate: 68.75, multiplier: 1.0, reg: 34, ot: 0, nd: 0, ndPay: 0, gross: 2337.50, status: 'worked', jobId: 'job_main' },
+    { id: 202, date: '2026-10-20', startTime: '18:00', endTime: '00:00', hourlyRate: 68.75, multiplier: 1.0, reg: 50.85, ot: 0, nd: 15.57, ndPay: 107.04, gross: 3602.98, status: 'worked', jobId: 'job_main' }
+  ]);
+  const D = api.periodData('2026-10-2');
+  // Oct 1-15 paid SSS 250 (gross 2337.50 -> MSC 5000). Combined Oct = 5940.48 -> MSC 6000 -> SSS 300 -> Diff = +50.00!
+  assert.strictEqual(D.d.sss, 50.00);
+  assert.strictEqual(D.d.ph, 0.00);
+  assert.strictEqual(D.d.pi, 69.92);
+});
+
+// 11. REAL PAYSLIP TEST #3: Lorraine Oct 16-31 Deferred SSS+PH & Pag-IBIG 1%->2% True-Up (+₱9.99 -> ₱79.59!)
+test('Real Payslip Calibration: Lorraine Oct 16-31 deferred SSS/PH + Pag-IBIG 1%->2% true-up (₱79.59)', () => {
+  api.setJobFilter('all');
+  api.setSettings({ schedule: 'semi', deductMode: 'first', autoDeduct: true, mwe: true, statMinGross: 2000, holidayExclBasic: true, cutoffData: {} });
+  api.setShifts([
+    { id: 301, date: '2026-10-05', startTime: '18:00', endTime: '00:00', hourlyRate: 68.75, multiplier: 1.0, reg: 14.53, ot: 0, nd: 0, ndPay: 0, gross: 999.00, status: 'worked', jobId: 'job_main' },
+    { id: 302, date: '2026-10-20', startTime: '18:00', endTime: '00:00', hourlyRate: 68.75, multiplier: 1.0, reg: 50.62, ot: 0, nd: 15.59, ndPay: 107.18, gross: 3587.31, status: 'worked', jobId: 'job_main' }
+  ]);
+  const D = api.periodData('2026-10-2');
+  assert.strictEqual(D.d.sss, 250.00);
+  assert.strictEqual(D.d.ph, 250.00);
+  // 1st cutoff basic = 998.94 (1% = 9.99); 2nd cutoff basic = 3480.13 -> combined = 4479.07 (2% = 89.58) -> 89.58 - 9.99 = 79.59!
+  assert.strictEqual(D.d.pi, 79.59);
+});
+
+// 12. semi25 (11-25 / 26-10) statutory month aggregation includes prior-month days 26-31
+test('estimateStatutory: semi25 2nd cutoff (11-25) includes 26-31 from prior month', () => {
+  api.setJobFilter('all');
+  api.setSettings({ schedule: 'semi25', deductMode: 'split', autoDeduct: true, mwe: false, statMinGross: 0, holidayExclBasic: false });
+  api.setShifts([
+    { id: 1, date: '2026-10-28', startTime: '08:00', endTime: '16:00', hourlyRate: 100, multiplier: 1, reg: 80, ot: 0, nd: 0, ndPay: 0, gross: 8000, status: 'worked', jobId: 'job_main' },
+    { id: 2, date: '2026-11-15', startTime: '08:00', endTime: '16:00', hourlyRate: 100, multiplier: 1, reg: 40, ot: 0, nd: 0, ndPay: 0, gross: 4000, status: 'worked', jobId: 'job_main' }
   ]);
   const d = api.estimateStatutory('2026-11-25', 4000, 4000);
   assert.strictEqual(d.sss, 300);
 });
 
-// 10. Multi-day roster parser
+// 13. Shift-to-Job Tagging & Per-Job Filtering
+test('Shift-to-Job filtering isolates shifts by workplace cleanly', () => {
+  api.setSettings({ schedule: 'semi', deductMode: 'first', autoDeduct: false, jobs: [{ id: 'job_mcdo', name: "McDonald's", hourlyRate: 73.75 }, { id: 'job_cat', name: 'Catering', hourlyRate: 90 }] });
+  api.setShifts([
+    { id: 1, date: '2026-11-05', startTime: '22:00', endTime: '04:00', hourlyRate: 73.75, multiplier: 1, reg: 6, ot: 0, nd: 6, ndPay: 44.25, gross: 486.75, status: 'worked', jobId: 'job_mcdo' },
+    { id: 2, date: '2026-11-08', startTime: '08:00', endTime: '16:00', hourlyRate: 90, multiplier: 1, reg: 8, ot: 0, nd: 0, ndPay: 0, gross: 720.00, status: 'worked', jobId: 'job_cat' }
+  ]);
+  api.setJobFilter('all');
+  assert.strictEqual(api.shiftsIn('2026-11-1').length, 2);
+  api.setJobFilter('job_mcdo');
+  assert.strictEqual(api.shiftsIn('2026-11-1').length, 1);
+  assert.strictEqual(api.periodData('2026-11-1').grossAll, 486.75);
+  api.setJobFilter('job_cat');
+  assert.strictEqual(api.periodData('2026-11-1').grossAll, 720.00);
+  api.setJobFilter('all');
+});
+
+// 14. Multi-day roster parser
 test('parseScheduleText: parses graveyard roster cleanly', () => {
   api.setShifts([]);
   api.setSettings({ schedule: 'semi', hourlyRate: 73.75, midnightHolidaySplit: true });
@@ -222,11 +291,12 @@ test('parseScheduleText: parses graveyard roster cleanly', () => {
   assert.strictEqual(rows[2].note, 'Lobby');
 });
 
-// 11. Deep cutoffData restore sanitization strips prototype pollution & invalid keys
+// 15. Deep cutoffData restore sanitization strips prototype pollution & invalid keys
 test('sanitizeRestoredSettings: strips __proto__ / invalid cutoffData keys & validates numbers', () => {
-  const dirty = JSON.parse('{"hourlyRate":80.63,"midnightHolidaySplit":false,"cutoffData":{"__proto__":{"polluted":1},"bad_key":{"allowance":99},"2026-11-2":{"allowance":"500","otherDed":-50,"manual":{"sss":250,"ph":"abc","pi":100,"tax":0}}}}');
+  const dirty = JSON.parse('{"hourlyRate":80.63,"midnightHolidaySplit":false,"holidayExclBasic":false,"cutoffData":{"__proto__":{"polluted":1},"bad_key":{"allowance":99},"2026-11-2":{"allowance":"500","otherDed":-50,"manual":{"sss":250,"ph":"abc","pi":100,"tax":0}}}}');
   const clean = api.sanitizeRestoredSettings(dirty);
   assert.strictEqual(clean.midnightHolidaySplit, false);
+  assert.strictEqual(clean.holidayExclBasic, false);
   assert.strictEqual(clean.cutoffData.bad_key, undefined);
   assert.strictEqual(Object.prototype.polluted, undefined);
   assert.strictEqual(clean.cutoffData['2026-11-2'].allowance, 500);
@@ -235,10 +305,18 @@ test('sanitizeRestoredSettings: strips __proto__ / invalid cutoffData keys & val
   assert.strictEqual(clean.cutoffData['2026-11-2'].manual.ph, 0);
 });
 
-// 12. Semver comparison
-test('semver: 2.8.0 > 2.7.2', () => {
-  assert.ok(api.semver('2.8.0', '2.7.2') > 0);
-  assert.strictEqual(api.semver('2.8.0', '2.8.0'), 0);
+// 16. Built-in After Effects / Lottie JSON Vector Renderer
+test('SPLottie: renders built-in Bodymovin/Lottie vector presets cleanly to SVG', () => {
+  const svg1 = api.SPLottie.renderFrame(api.LOTTIE_PRESETS.pulse_check, 30);
+  const svg2 = api.SPLottie.renderFrame(api.LOTTIE_PRESETS.gold_star, 45);
+  assert.ok(svg1.startsWith('<svg') && svg1.includes('<ellipse') && svg1.includes('<path'));
+  assert.ok(svg2.startsWith('<svg') && svg2.includes('<path'));
+});
+
+// 17. Semver comparison
+test('semver: 2.9.0 > 2.8.0', () => {
+  assert.ok(api.semver('2.9.0', '2.8.0') > 0);
+  assert.strictEqual(api.semver('2.9.0', '2.9.0'), 0);
 });
 
 console.log(`\nAll ${passed} SweldoPulse QA tests finished.`);

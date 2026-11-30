@@ -21,8 +21,14 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.drawable.Icon;
+import android.content.DialogInterface;
+import android.graphics.Insets;
+import android.hardware.biometrics.BiometricManager;
+import android.hardware.biometrics.BiometricPrompt;
 import android.hardware.fingerprint.FingerprintManager;
 import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.net.NetworkInfo;
 import android.net.Uri;
 import android.os.Build;
@@ -37,7 +43,12 @@ import android.provider.MediaStore;
 import android.util.Base64;
 import android.view.View;
 import android.view.Window;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.view.WindowManager;
+import android.widget.FrameLayout;
+import android.window.OnBackInvokedCallback;
+import android.window.OnBackInvokedDispatcher;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebResourceRequest;
@@ -71,8 +82,10 @@ public class MainActivity extends Activity {
     static final int REQ_DEVICE_AUTH = 11;
     static final int NOTIF_UPDATE_ID = 2002;
 
+    FrameLayout rootContainer;
     WebView web;
     CancellationSignal fpCancel;
+    OnBackInvokedCallback backCallback;
     ValueCallback<Uri[]> filePathCallback;
     int notifId = 1;
 
@@ -92,9 +105,39 @@ public class MainActivity extends Activity {
         cleanupStaleUpdate();
         cleanupStaleShares();
         setupAppShortcuts();
+        rootContainer = new FrameLayout(this);
+        rootContainer.setBackgroundColor(0xFF0B0D12);
         web = new WebView(this);
-        web.setBackgroundColor(0xFF07090F);
-        setContentView(web);
+        web.setBackgroundColor(0xFF0B0D12);
+        rootContainer.addView(web, new FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT
+        ));
+        if (Build.VERSION.SDK_INT >= 30) {
+            rootContainer.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+                @Override
+                public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
+                    Insets sys = insets.getInsets(WindowInsets.Type.systemBars());
+                    Insets ime = insets.getInsets(WindowInsets.Type.ime());
+                    v.setPadding(sys.left, sys.top, sys.right, Math.max(sys.bottom, ime.bottom));
+                    return WindowInsets.CONSUMED;
+                }
+            });
+        }
+        setContentView(rootContainer);
+        if (Build.VERSION.SDK_INT >= 33) {
+            backCallback = new OnBackInvokedCallback() {
+                @Override
+                public void onBackInvoked() {
+                    handleBackNavigation();
+                }
+            };
+            try {
+                getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    OnBackInvokedDispatcher.PRIORITY_DEFAULT, backCallback
+                );
+            } catch (Throwable ignored) { }
+        }
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -303,12 +346,15 @@ public class MainActivity extends Activity {
         return JSONObject.quote(s == null ? "" : s);
     }
 
-    int getInstalledVersionCode() {
+    @SuppressWarnings("deprecation")
+    long getInstalledVersionCode() {
         try {
             PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
-            return pi != null ? pi.versionCode : 0;
+            if (pi == null) return 0L;
+            if (Build.VERSION.SDK_INT >= 28) return pi.getLongVersionCode();
+            return pi.versionCode;
         } catch (Throwable t) {
-            return 0;
+            return 0L;
         }
     }
 
@@ -333,18 +379,12 @@ public class MainActivity extends Activity {
         return new File(updateDir(), "update.apk");
     }
 
+    @SuppressWarnings("deprecation")
     Signature[] extractSignatures(PackageInfo pi) {
         if (pi == null) return null;
-        if (Build.VERSION.SDK_INT >= 28) {
-            try {
-                Object si = PackageInfo.class.getField("signingInfo").get(pi);
-                if (si != null) {
-                    Object arr = si.getClass().getMethod("getApkContentsSigners").invoke(si);
-                    if (arr instanceof Signature[] && ((Signature[]) arr).length > 0) {
-                        return (Signature[]) arr;
-                    }
-                }
-            } catch (Throwable ignored) { }
+        if (Build.VERSION.SDK_INT >= 28 && pi.signingInfo != null) {
+            Signature[] arr = pi.signingInfo.getApkContentsSigners();
+            if (arr != null && arr.length > 0) return arr;
         }
         return pi.signatures;
     }
@@ -368,7 +408,7 @@ public class MainActivity extends Activity {
         }
         // Layer 2: Android PackageManager parser + signing certificate match pre-check
         try {
-            int sigFlags = Build.VERSION.SDK_INT >= 28 ? 0x08000000 : PackageManager.GET_SIGNATURES;
+            int sigFlags = Build.VERSION.SDK_INT >= 28 ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES;
             PackageInfo info = getPackageManager().getPackageArchiveInfo(f.getAbsolutePath(), sigFlags);
             if (info == null && sigFlags != PackageManager.GET_SIGNATURES) {
                 info = getPackageManager().getPackageArchiveInfo(f.getAbsolutePath(), PackageManager.GET_SIGNATURES);
@@ -379,9 +419,10 @@ public class MainActivity extends Activity {
             if (!getPackageName().equals(info.packageName)) {
                 return "APK package ID does not match SweldoPulse.";
             }
-            int installed = getInstalledVersionCode();
-            if (installed > 0 && info.versionCode <= installed) {
-                return "Downloaded APK (code " + info.versionCode + ") is not newer than installed app.";
+            long installed = getInstalledVersionCode();
+            long apkCode = Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : info.versionCode;
+            if (installed > 0L && apkCode <= installed) {
+                return "Downloaded APK (code " + apkCode + ") is not newer than installed app.";
             }
             PackageInfo instInfo = getPackageManager().getPackageInfo(getPackageName(), sigFlags);
             if (instInfo == null && sigFlags != PackageManager.GET_SIGNATURES) {
@@ -664,8 +705,7 @@ public class MainActivity extends Activity {
         }).start();
     }
 
-    @Override
-    public void onBackPressed() {
+    void handleBackNavigation() {
         if (web == null) { moveTaskToBack(true); return; }
         web.evaluateJavascript(
             "(function(){try{return window.handleAndroidBack?window.handleAndroidBack():false;}catch(e){return false;}})()",
@@ -681,6 +721,12 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() {
+        handleBackNavigation();
+    }
+
+    @Override
     public void onTrimMemory(int level) {
         super.onTrimMemory(level);
         if (level >= TRIM_MEMORY_MODERATE && web != null) {
@@ -690,6 +736,10 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (Build.VERSION.SDK_INT >= 33 && backCallback != null) {
+            try { getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(backCallback); } catch (Throwable ignored) {}
+            backCallback = null;
+        }
         if (fpCancel != null) fpCancel.cancel();
         if (filePathCallback != null) { try { filePathCallback.onReceiveValue(null); } catch (Throwable ignored) {} filePathCallback = null; }
         super.onDestroy();
@@ -910,14 +960,24 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public int getVersionCode() {
-            return getInstalledVersionCode();
+            return (int) getInstalledVersionCode();
         }
 
         @JavascriptInterface
+        @SuppressWarnings("deprecation")
         public boolean isOnWifi() {
             try {
                 ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
                 if (cm == null) return true;
+                if (Build.VERSION.SDK_INT >= 23) {
+                    Network net = cm.getActiveNetwork();
+                    if (net == null) return false;
+                    NetworkCapabilities caps = cm.getNetworkCapabilities(net);
+                    if (caps == null) return false;
+                    if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+                        || caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) return true;
+                    return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED);
+                }
                 NetworkInfo ni = cm.getActiveNetworkInfo();
                 if (ni == null || !ni.isConnected()) return false;
                 if (ni.getType() == ConnectivityManager.TYPE_WIFI) return true;
@@ -959,26 +1019,42 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        @SuppressWarnings("deprecation")
         public void setSystemBars(final String bgHex, final boolean darkTheme) {
             runOnUiThread(new Runnable() {
                 public void run() {
                     try {
                         int color = Color.parseColor(bgHex);
-                        Window w = getWindow();
-                        w.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
-                        w.setStatusBarColor(color);
-                        w.setNavigationBarColor(color);
+                        if (rootContainer != null) rootContainer.setBackgroundColor(color);
                         if (web != null) web.setBackgroundColor(color);
-                        View decor = w.getDecorView();
-                        int flags = decor.getSystemUiVisibility();
-                        if (darkTheme) {
-                            flags &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
-                            if (Build.VERSION.SDK_INT >= 26) flags &= ~0x00000010;
+                        Window w = getWindow();
+                        if (Build.VERSION.SDK_INT >= 30) {
+                            WindowInsetsController ctrl = w.getInsetsController();
+                            if (ctrl != null) {
+                                int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                                         | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                                ctrl.setSystemBarsAppearance(darkTheme ? 0 : mask, mask);
+                            }
+                            if (Build.VERSION.SDK_INT < 35) {
+                                w.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+                                w.setStatusBarColor(color);
+                                w.setNavigationBarColor(color);
+                            }
                         } else {
-                            flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
-                            if (Build.VERSION.SDK_INT >= 26) flags |= 0x00000010;
+                            w.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+                            w.setStatusBarColor(color);
+                            w.setNavigationBarColor(color);
+                            View decor = w.getDecorView();
+                            int flags = decor.getSystemUiVisibility();
+                            if (darkTheme) {
+                                flags &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                                if (Build.VERSION.SDK_INT >= 26) flags &= ~View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                            } else {
+                                flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                                if (Build.VERSION.SDK_INT >= 26) flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                            }
+                            decor.setSystemUiVisibility(flags);
                         }
-                        decor.setSystemUiVisibility(flags);
                     } catch (Throwable t) { }
                 }
             });
@@ -1136,22 +1212,61 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        @SuppressWarnings("deprecation")
         public boolean fpAvailable() {
             try {
+                if (Build.VERSION.SDK_INT >= 30) {
+                    BiometricManager bm = (BiometricManager) getSystemService(Context.BIOMETRIC_SERVICE);
+                    if (bm != null) {
+                        int r = bm.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK);
+                        return r == BiometricManager.BIOMETRIC_SUCCESS;
+                    }
+                } else if (Build.VERSION.SDK_INT >= 29) {
+                    BiometricManager bm = (BiometricManager) getSystemService(Context.BIOMETRIC_SERVICE);
+                    if (bm != null) return bm.canAuthenticate() == BiometricManager.BIOMETRIC_SUCCESS;
+                }
                 FingerprintManager f = fm();
                 return f != null && f.isHardwareDetected() && f.hasEnrolledFingerprints();
             } catch (Throwable t) { return false; }
         }
 
         @JavascriptInterface
+        @SuppressWarnings("deprecation")
         public void fpAuth() {
             runOnUiThread(new Runnable() {
                 public void run() {
                     try {
-                        FingerprintManager f = fm();
-                        if (f == null) { js("window.onFingerprint&&onFingerprint(false,'unavailable')"); return; }
                         if (fpCancel != null) fpCancel.cancel();
                         fpCancel = new CancellationSignal();
+                        if (Build.VERSION.SDK_INT >= 28) {
+                            BiometricPrompt.Builder b = new BiometricPrompt.Builder(MainActivity.this)
+                                .setTitle("Unlock SweldoPulse")
+                                .setSubtitle("Verify with biometrics")
+                                .setNegativeButton("Use PIN", getMainExecutor(), new DialogInterface.OnClickListener() {
+                                    @Override public void onClick(DialogInterface d, int w) {
+                                        js("window.onFingerprint&&onFingerprint(false,'cancelled')");
+                                    }
+                                });
+                            if (Build.VERSION.SDK_INT >= 30) {
+                                b.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK);
+                            }
+                            b.build().authenticate(fpCancel, getMainExecutor(), new BiometricPrompt.AuthenticationCallback() {
+                                @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult r) {
+                                    js("window.onFingerprint&&onFingerprint(true,'')");
+                                }
+                                @Override public void onAuthenticationFailed() {
+                                    js("window.onFingerprint&&onFingerprint(null,'')");
+                                }
+                                @Override public void onAuthenticationError(int code, CharSequence msg) {
+                                    if (code != BiometricPrompt.BIOMETRIC_ERROR_CANCELED) {
+                                        js("window.onFingerprint&&onFingerprint(false,'')");
+                                    }
+                                }
+                            });
+                            return;
+                        }
+                        FingerprintManager f = fm();
+                        if (f == null) { js("window.onFingerprint&&onFingerprint(false,'unavailable')"); return; }
                         f.authenticate(null, fpCancel, 0, new FingerprintManager.AuthenticationCallback() {
                             @Override public void onAuthenticationSucceeded(FingerprintManager.AuthenticationResult r) { js("window.onFingerprint&&onFingerprint(true,'')"); }
                             @Override public void onAuthenticationFailed() { js("window.onFingerprint&&onFingerprint(null,'')"); }
@@ -1170,14 +1285,50 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean deviceAuthAvailable() {
             try {
+                if (Build.VERSION.SDK_INT >= 30) {
+                    BiometricManager bm = (BiometricManager) getSystemService(Context.BIOMETRIC_SERVICE);
+                    if (bm != null && bm.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK | BiometricManager.Authenticators.DEVICE_CREDENTIAL) == BiometricManager.BIOMETRIC_SUCCESS) {
+                        return true;
+                    }
+                }
                 KeyguardManager km = (KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
                 return km != null && km.isKeyguardSecure();
             } catch (Throwable t) { return false; }
         }
 
         @JavascriptInterface
+        @SuppressWarnings("deprecation")
         public boolean requestDeviceAuth(final String title, final String desc) {
             try {
+                if (Build.VERSION.SDK_INT >= 30) {
+                    BiometricManager bm = (BiometricManager) getSystemService(Context.BIOMETRIC_SERVICE);
+                    if (bm != null && bm.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK | BiometricManager.Authenticators.DEVICE_CREDENTIAL) == BiometricManager.BIOMETRIC_SUCCESS) {
+                        runOnUiThread(new Runnable() {
+                            public void run() {
+                                try {
+                                    if (fpCancel != null) fpCancel.cancel();
+                                    fpCancel = new CancellationSignal();
+                                    BiometricPrompt bp = new BiometricPrompt.Builder(MainActivity.this)
+                                        .setTitle(title == null ? "Verify screen lock" : title)
+                                        .setSubtitle(desc == null ? "Confirm your screen lock to continue" : desc)
+                                        .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK | BiometricManager.Authenticators.DEVICE_CREDENTIAL)
+                                        .build();
+                                    bp.authenticate(fpCancel, getMainExecutor(), new BiometricPrompt.AuthenticationCallback() {
+                                        @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult r) {
+                                            js("window.onDeviceAuth&&onDeviceAuth(true)");
+                                        }
+                                        @Override public void onAuthenticationError(int code, CharSequence msg) {
+                                            js("window.onDeviceAuth&&onDeviceAuth(false)");
+                                        }
+                                    });
+                                } catch (Throwable t) {
+                                    js("window.onDeviceAuth&&onDeviceAuth(false)");
+                                }
+                            }
+                        });
+                        return true;
+                    }
+                }
                 KeyguardManager km = (KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
                 if (km == null || !km.isKeyguardSecure()) return false;
                 final Intent intent = km.createConfirmDeviceCredentialIntent(

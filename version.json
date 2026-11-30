@@ -1,7 +1,7 @@
 {
-  "version": "2.8.0",
+  "version": "2.9.0",
   "apkUrl": "https://github.com/Kakashimoto14/SuweldoPulse/releases/latest",
-  "apkName": "SweldoPulse-v2.8.0.apk",
+  "apkName": "SweldoPulse-v2.9.0.apk",
   "apkSize": "Latest Build",
-  "notes": "SweldoPulse 2.8.0: Live Shift Clock-In Timer, Midnight Holiday Split for graveyard shifts, PH 2027 NCR Tranche 2 & CALABARZON Wage Presets, Multi-Job Workplace Profiles, Saved Weekly Roster Templates, Pending Side-Gig Payout Dates, Payday Cashflow Timeline, Print/PDF Bank Statements, Tinted Android Widgets, Accessibility & Automated CI Test Gate."
+  "notes": "SweldoPulse 2.9.0: Exact PH Crew SSS 1st/2nd-cutoff true-up & Pag-IBIG regular-basic calibration, Android 16 (API 36) Edge-to-Edge + Predictive Back + BiometricPrompt, IndexedDB storage mirror, Shift-to-Job tagging & per-job filters, plus After Effects-style motion, celebration bursts, SVG checkmarks & Lottie JSON playback."
 }

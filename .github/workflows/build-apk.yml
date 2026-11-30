@@ -16,19 +16,31 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Run SweldoPulse pay & schedule engine tests
+      - name: Run SweldoPulse pay, statutory & schedule engine tests
         run: node scripts/test_engine.js
 
   apk:
-    name: Build & Sign APK
+    name: Build & Sign APK (Android 16 / API 36)
     needs: test
     if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install Android build tools
-        run: sudo apt-get update && sudo apt-get install -y default-jdk-headless aapt apksigner zipalign dalvik-exchange libandroid-23-java
+      - name: Setup Android 16 (API 36) SDK & Build Tools
+        run: |
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          if [ ! -d "$SDK/cmdline-tools" ]; then
+            mkdir -p "$HOME/android-sdk/cmdline-tools"
+            curl -fsSL -o /tmp/cmdline-tools.zip "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip"
+            unzip -qo /tmp/cmdline-tools.zip -d "$HOME/android-sdk/cmdline-tools"
+            mv "$HOME/android-sdk/cmdline-tools/cmdline-tools" "$HOME/android-sdk/cmdline-tools/latest"
+            SDK="$HOME/android-sdk"
+          fi
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          SDKMAN=$(find "$SDK/cmdline-tools" -name sdkmanager -type f | head -n 1)
+          yes | "$SDKMAN" --sdk_root="$SDK" --licenses >/dev/null || true
+          "$SDKMAN" --sdk_root="$SDK" "platforms;android-36" "build-tools;36.0.0"
 
       - name: Restore signing key
         env:
@@ -59,7 +71,8 @@ jobs:
           EXPECTED_CERT_SHA256: "${{ vars.EXPECTED_CERT_SHA256 }}"
         run: |
           APK_FILE="${{ steps.apk.outputs.path }}"
-          FP=$(apksigner verify --print-certs "$APK_FILE" | grep -i -m1 'SHA-256 digest:' | awk -F': ' '{print $2}' | tr '[:lower:]' '[:upper:]' | tr -d '[:space:]')
+          APKSIGNER=$(ls -d "$ANDROID_HOME/build-tools"/*/apksigner | sort -V | tail -n 1)
+          FP=$("$APKSIGNER" verify --print-certs "$APK_FILE" | grep -i -m1 'SHA-256 digest:' | awk -F': ' '{print $2}' | tr '[:lower:]' '[:upper:]' | tr -d '[:space:]')
           echo "APK SHA-256: $FP"
           test -n "$FP" || { echo "::error::Could not read APK signing certificate."; exit 1; }
           if [ -n "$EXPECTED_CERT_SHA256" ]; then

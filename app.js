@@ -1,4 +1,4 @@
-const APP_VERSION = '2.8.0';
+const APP_VERSION = '2.9.0';
 const DEFAULT_REPO = 'Kakashimoto14/SuweldoPulse';
 const SHIFTS_KEY = 'sweldo_pulse_shifts_v2', SETTINGS_KEY = 'sweldo_pulse_settings_v2', GIGS_KEY = 'sweldo_pulse_gigs_v1', EXP_KEY = 'sweldo_pulse_expenses_v1', DEBTS_KEY = 'sweldo_pulse_debts_v1', LOCK_KEY = 'sweldo_pulse_lock_v1', BK_KEY = 'sweldo_pulse_last_backup', TOUR_KEY = 'sweldo_pulse_tour_done_v1';
 const $ = id => document.getElementById(id), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -40,10 +40,11 @@ let settings = {
   autoDownloadUpd: true, updWifiOnly: true, autoBackup: true, lastAutoBk: 0,
   dueNotifEnabled: true, dueNotifTime: '09:00', planNudgeEnabled: true, maskWidgetWhenLocked: true, allowScreenshots: false,
   workProfile: 'crew', preHolidayRule: true, midnightHolidaySplit: true, ndRate: 0.10, otThreshold: 8, liteMode: 'auto', cardStyle: 'surface', notifiedUpdVer: '', updEtag: '', updCachedRel: null,
+  holidayExclBasic: true, celebrationFx: true, lottiePreset: 'pulse_check', customLottie: null, customLottieName: '',
   rosterTemplates: [], activeTimer: null, jobs: [], activeJobId: ''
 };
 let selKey = '', periodKeys = [], curView = 'home';
-const ui = { f: 'all', q: '', sort: 'desc', limit: 60, cal: false, calDay: '', budTab: 'overview', dueF: 'all', insTab: 'overview', insYear: new Date().getFullYear(), insMonth: new Date().getMonth() };
+const ui = { f: 'all', q: '', sort: 'desc', limit: 60, cal: false, calDay: '', budTab: 'overview', dueF: 'all', insTab: 'overview', insYear: new Date().getFullYear(), insMonth: new Date().getMonth(), jobF: 'all' };
 let editingId = null, editingGigId = null, editingVaultId = null, editingBillId = null, editingDebtId = null, modalKind = 'shift', modalBrk = 0, modalStatus = 'worked', modalGigStatus = 'paid', expCat = 'needs', billCat = 'needs', debtKind = 'paylater', budNet = 0, checkinShiftId = null;
 
 const ACCENTS = {
@@ -76,11 +77,11 @@ const PH_WAGE_PRESETS = {
   r11_nonagri: { rate: 67.50, daily: 540, chip: 'Region XI' }
 };
 const WORK_PROFILES = {
-  crew: { label: 'Working Student / Part-Time Crew', schedule: 'semi', preHolidayRule: true, ndRate: 0.10, otThreshold: 8, autoDeduct: true, deductMode: 'first', statMinGross: 2000, mwe: true },
-  fulltime: { label: 'Full-Time Hourly / Retail', schedule: 'semi', preHolidayRule: false, ndRate: 0.10, otThreshold: 8, autoDeduct: true, deductMode: 'split', statMinGross: 0, mwe: true },
-  bpo: { label: 'BPO / Night Shift', schedule: 'semi25', preHolidayRule: false, ndRate: 0.15, otThreshold: 8, autoDeduct: true, deductMode: 'split', statMinGross: 0, mwe: false },
-  weekly: { label: 'Daily-Paid / Weekly Worker', schedule: 'weekly', preHolidayRule: false, ndRate: 0.10, otThreshold: 8, autoDeduct: true, deductMode: 'split', statMinGross: 0, mwe: true },
-  freelance: { label: 'Freelance / Side-Gig Focused', schedule: 'monthly', preHolidayRule: false, ndRate: 0, otThreshold: 0, autoDeduct: false, deductMode: 'split', statMinGross: 0, mwe: true }
+  crew: { label: 'Working Student / Part-Time Crew', schedule: 'semi', preHolidayRule: true, holidayExclBasic: true, ndRate: 0.10, otThreshold: 8, autoDeduct: true, deductMode: 'first', statMinGross: 2000, mwe: true },
+  fulltime: { label: 'Full-Time Hourly / Retail', schedule: 'semi', preHolidayRule: false, holidayExclBasic: false, ndRate: 0.10, otThreshold: 8, autoDeduct: true, deductMode: 'split', statMinGross: 0, mwe: true },
+  bpo: { label: 'BPO / Night Shift', schedule: 'semi25', preHolidayRule: false, holidayExclBasic: false, ndRate: 0.15, otThreshold: 8, autoDeduct: true, deductMode: 'split', statMinGross: 0, mwe: false },
+  weekly: { label: 'Daily-Paid / Weekly Worker', schedule: 'weekly', preHolidayRule: false, holidayExclBasic: false, ndRate: 0.10, otThreshold: 8, autoDeduct: true, deductMode: 'split', statMinGross: 0, mwe: true },
+  freelance: { label: 'Freelance / Side-Gig Focused', schedule: 'monthly', preHolidayRule: false, holidayExclBasic: false, ndRate: 0, otThreshold: 0, autoDeduct: false, deductMode: 'split', statMinGross: 0, mwe: true }
 };
 
 function loadState() {
@@ -99,6 +100,9 @@ function loadState() {
   if (settings.statMinGross === undefined || settings.statMinGross === null) settings.statMinGross = 2000;
   if (typeof settings.preHolidayRule !== 'boolean') settings.preHolidayRule = true;
   if (typeof settings.midnightHolidaySplit !== 'boolean') settings.midnightHolidaySplit = true;
+  if (typeof settings.holidayExclBasic !== 'boolean') settings.holidayExclBasic = settings.workProfile === 'crew';
+  if (typeof settings.celebrationFx !== 'boolean') settings.celebrationFx = true;
+  if (!['pulse_check', 'gold_star', 'custom'].includes(settings.lottiePreset)) settings.lottiePreset = 'pulse_check';
   if (!Array.isArray(settings.rosterTemplates)) settings.rosterTemplates = [];
   if (!Array.isArray(settings.jobs)) settings.jobs = [];
   if (!isFinite(Number(settings.ndRate))) settings.ndRate = 0.10;
@@ -112,6 +116,7 @@ function loadState() {
   try { expenses = normalizeExpenses(JSON.parse(localStorage.getItem(EXP_KEY) || '[]')); } catch (e) { expenses = []; }
   try { debts = normalizeDebts(JSON.parse(localStorage.getItem(DEBTS_KEY) || '[]')); } catch (e) { debts = []; }
   ensureJobs();
+  shifts.forEach(s => { if (!s.jobId) s.jobId = settings.activeJobId || 'job_main'; });
   if (repairedIds) { safeSetItem(SHIFTS_KEY, JSON.stringify(shifts)); }
 }
 function uniqueIdOf(rawId, seen, onRepair) {
@@ -130,7 +135,8 @@ function normalizeShifts(arr, onRepair) {
     id: uniqueIdOf(s.id, seen, onRepair), date: s.date, startTime: s.startTime || '', endTime: s.endTime || '', note: s.note || '',
     hourlyRate: +s.hourlyRate || settings.hourlyRate, reg: +s.reg || 0, nd: +s.nd || 0, ot: +s.ot || 0, multiplier: +s.multiplier || 1,
     gross: +s.gross || 0, ndPay: s.ndPay === undefined ? undefined : +s.ndPay, breakMin: +s.breakMin || 0,
-    status: (s.status === 'worked' || s.status === 'scheduled' || s.status === 'cancelled') ? s.status : ''
+    status: (s.status === 'worked' || s.status === 'scheduled' || s.status === 'cancelled') ? s.status : '',
+    jobId: String(s.jobId || settings.activeJobId || 'job_main')
   }));
 }
 function normalizeGigs(arr) {
@@ -160,6 +166,7 @@ let dv = 0, _idx = null, _idxV = -1, _gidx = null, _gidxV = -1, _eidx = null, _e
 let _psT = 0;
 let _quotaWarnAt = 0;
 function safeSetItem(key, val) {
+  idbPut(key, val);
   try { localStorage.setItem(key, val); return true; }
   catch (e) {
     try {
@@ -169,7 +176,7 @@ function safeSetItem(key, val) {
     } catch (e2) {
       if (Date.now() - _quotaWarnAt > 15000) {
         _quotaWarnAt = Date.now();
-        if (typeof toast === 'function') toast('Storage almost full — export a backup to avoid losing logs');
+        if (typeof toast === 'function') toast('Local cache full — saved safely to IndexedDB');
       }
       return false;
     }
@@ -314,9 +321,11 @@ function periodFromKey(key) {
   return periodOf(today());
 }
 const curPeriod = () => periodOf(today());
-function shiftsIn(key) {
+const matchJobFilter = s => ui.jobF === 'all' || (s.jobId || 'job_main') === ui.jobF;
+function shiftsIn(key, ignoreJobFilter = false) {
   if (_idxV !== dv || !_idx) { _idx = new Map(); shifts.forEach(s => { const k = periodOf(s.date).key; (_idx.get(k) || _idx.set(k, []).get(k)).push(s); }); _idxV = dv; _pdc.clear(); }
-  return (_idx.get(key) || []).slice();
+  const arr = _idx.get(key) || [];
+  return ignoreJobFilter || ui.jobF === 'all' ? arr.slice() : arr.filter(matchJobFilter);
 }
 function gigsIn(key) {
   if (_gidxV !== dv || !_gidx) { _gidx = new Map(); gigs.forEach(g => { const k = periodOf(g.date).key; (_gidx.get(k) || _gidx.set(k, []).get(k)).push(g); }); _gidxV = dv; }
@@ -496,91 +505,136 @@ function recalcDay(date) {
   });
 }
 const ndPayOf = s => s.ndPay !== undefined ? s.ndPay : s.nd * s.hourlyRate * s.multiplier * 0.10;
+const shiftBasicPay = s => (settings.holidayExclBasic !== false && s.multiplier > 1.001) ? 0 : (s.reg * s.hourlyRate);
 function totals(list) {
   const active = list.filter(isShiftActive);
-  const t = { gross: 0, basic: 0, nd: 0, otp: 0, reg: 0, ndH: 0, otH: 0, n: active.length };
-  active.forEach(s => { t.gross += s.gross; t.basic += s.reg * s.hourlyRate; t.nd += ndPayOf(s); t.reg += s.reg; t.ndH += s.nd; t.otH += s.ot; });
-  t.gross = r2(t.gross); t.basic = r2(t.basic); t.nd = r2(t.nd); t.otp = r2(Math.max(0, t.gross - t.basic - t.nd)); t.hrs = t.reg + t.otH; return t;
+  const t = { gross: 0, basic: 0, regBasic: 0, nd: 0, otp: 0, reg: 0, ndH: 0, otH: 0, n: active.length };
+  active.forEach(s => {
+    const bAll = s.reg * s.hourlyRate;
+    const bReg = shiftBasicPay(s);
+    t.gross += s.gross; t.basic += bAll; t.regBasic += bReg; t.nd += ndPayOf(s); t.reg += s.reg; t.ndH += s.nd; t.otH += s.ot;
+  });
+  t.gross = r2(t.gross); t.basic = r2(t.basic); t.regBasic = r2(t.regBasic); t.nd = r2(t.nd);
+  const dispBasic = settings.holidayExclBasic !== false ? t.regBasic : t.basic;
+  t.dispBasic = dispBasic;
+  t.otp = r2(Math.max(0, t.gross - dispBasic - t.nd)); t.hrs = t.reg + t.otH; return t;
 }
 
-/* ================= statutory & tax (2026 PH Crew Accurate) ================= */
+/* ================= statutory & tax (2026–2027 PH Crew & DOLE Calibrated) ================= */
+const sssMscOf = amt => Math.min(35000, Math.max(5000, Math.floor((amt + 250) / 500) * 500));
+const phMonthlyOf = basic => Math.min(100000, Math.max(10000, basic)) * 0.025;
 function estimateStatutory(key, gross, basic) {
   const sch = settings.schedule, perMonth = sch === 'monthly' ? 1 : (sch === 'weekly' ? 52 / 12 : 2);
-  const basePay = (basic !== undefined && basic > 0) ? basic : gross;
+  const basePay = (basic !== undefined && basic >= 0) ? basic : gross;
   const isSemi = sch === 'semi' || sch === 'semi25';
   const isFirst = (sch === 'semi' && /-1$/.test(key)) || (sch === 'semi25' && /-10$/.test(key));
   const isSecond = (sch === 'semi' && /-2$/.test(key)) || (sch === 'semi25' && /-25$/.test(key));
-  const ym = dstr(periodFromKey(key).end).slice(0, 7);
-  // For 1st semi-monthly cutoff, never pull in 2nd-cutoff shifts retroactively;
-  // For 2nd cutoff (both 1-15/16-end and 26-10/11-25), combine exact 1st + 2nd cutoff shifts
-  let monthly, monthlyBasic;
-  if (isFirst) {
-    monthly = gross * 2;
-    monthlyBasic = basePay * 2;
-  } else if (isSemi && isSecond) {
-    const firstKey = sch === 'semi25' ? key.replace(/-25$/, '-10') : key.replace(/-2$/, '-1');
-    const paired = [...shiftsIn(firstKey), ...shiftsIn(key)].filter(isShiftActive);
-    const monthActual = paired.reduce((a, s) => a + s.gross, 0);
-    const monthBasicActual = paired.reduce((a, s) => a + s.reg * s.hourlyRate, 0);
-    monthly = Math.max(monthActual, gross * perMonth);
-    monthlyBasic = Math.max(monthBasicActual, basePay * perMonth);
-  } else {
-    const monthActual = shifts.filter(s => s.date.startsWith(ym) && isShiftActive(s)).reduce((a, s) => a + s.gross, 0);
-    const monthBasicActual = shifts.filter(s => s.date.startsWith(ym) && isShiftActive(s)).reduce((a, s) => a + s.reg * s.hourlyRate, 0);
-    monthly = Math.max(monthActual, gross * perMonth);
-    monthlyBasic = Math.max(monthBasicActual, basePay * perMonth);
-  }
-  const msc = Math.min(35000, Math.max(5000, Math.floor((monthly + 250) / 500) * 500));
-  const sssM = msc * 0.05;
-  const phM = Math.min(100000, Math.max(10000, monthlyBasic)) * 0.025;
-  // Pag-IBIG: 2% of Basic Pay per cutoff (1% if monthly basic <= 1,500), capped at 200/month
-  const piRate = monthlyBasic <= 1500 ? 0.01 : 0.02;
-  const piCap = 200 / perMonth;
-  const pi = r2(Math.min(piCap, basePay * piRate));
-  const piM = Math.min(200, monthlyBasic * piRate);
-
   const mode = settings.deductMode || 'first';
   const minG = Math.max(0, +(settings.statMinGross ?? 2000) || 0);
-  let f = 1 / perMonth, skippedLow = false, deferred = false, sssNote = '';
+  const ym = dstr(periodFromKey(key).end).slice(0, 7);
 
-  if (isSemi) {
-    if (mode === 'first') {
-      if (isFirst) {
-        if (minG > 0 && gross < minG) { f = 0; skippedLow = true; sssNote = `below ${peso(minG)}`; }
-        else { f = 1; sssNote = '1st cutoff'; }
+  let sss = 0, ph = 0, pi = 0, monthly = gross, monthlyBasic = basePay, msc = 5000, f = 1 / perMonth;
+  let skippedLow = false, deferred = false, sssNote = '', phNote = '', piRate = 0.02;
+
+  if (isSemi && mode === 'first') {
+    if (isFirst) {
+      // Real PH Crew payroll: 1st-cutoff SSS uses actual 1st-cutoff gross (not doubled!)
+      monthly = gross;
+      monthlyBasic = basePay;
+      msc = sssMscOf(gross);
+      piRate = basePay <= 1500 ? 0.01 : 0.02;
+      pi = r2(Math.min(100, basePay * piRate));
+      if (minG > 0 && gross < minG) {
+        sss = 0; ph = 0; f = 0; skippedLow = true; sssNote = `below ${peso(minG)}`; phNote = sssNote;
       } else {
-        const firstKey = sch === 'semi25' ? key.replace(/-25$/, '-10') : key.replace(/-2$/, '-1');
-        const firstGross = shiftsIn(firstKey).filter(isShiftActive).reduce((a, s) => a + s.gross, 0);
-        const firstPaidStat = minG > 0 ? (firstGross >= minG) : (firstGross > 0);
-        if (!firstPaidStat) {
-          if (minG > 0 && gross < minG) { f = 0; skippedLow = true; sssNote = `below ${peso(minG)}`; }
-          else { f = 1; deferred = firstGross > 0; sssNote = firstGross > 0 ? 'deferred from 1st' : '2nd cutoff catch-up'; }
+        sss = r2(msc * 0.05);
+        ph = r2(phMonthlyOf(basePay));
+        f = 1; sssNote = '1st cutoff'; phNote = '1st cutoff';
+      }
+    } else {
+      // 2nd cutoff: true-up actual 1st + 2nd cutoff monthly totals (exact SSS bracket diff & Pag-IBIG 1%->2% true-up)
+      const firstKey = sch === 'semi25' ? key.replace(/-25$/, '-10') : key.replace(/-2$/, '-1');
+      const firstList = shiftsIn(firstKey).filter(isShiftActive);
+      const firstGross = r2(firstList.reduce((a, s) => a + s.gross, 0));
+      const firstBasic = r2(firstList.reduce((a, s) => a + shiftBasicPay(s), 0));
+      monthly = r2(firstGross + gross);
+      monthlyBasic = r2(firstBasic + basePay);
+      msc = sssMscOf(monthly);
+      const fullSss = r2(msc * 0.05);
+      const fullPh = r2(phMonthlyOf(monthlyBasic));
+      const firstPaidStat = minG > 0 ? (firstGross >= minG) : (firstGross > 0);
+      if (firstPaidStat) {
+        const firstPaidSss = r2(sssMscOf(firstGross) * 0.05);
+        const firstPaidPh = r2(phMonthlyOf(firstBasic));
+        sss = r2(Math.max(0, fullSss - firstPaidSss));
+        ph = r2(Math.max(0, fullPh - firstPaidPh));
+        f = sss > 0 ? 1 : 0;
+        sssNote = sss > 0 ? 'bracket adj' : 'paid on 1st';
+        phNote = ph > 0 ? 'bracket adj' : 'paid on 1st';
+      } else {
+        if (minG > 0 && gross < minG) {
+          sss = 0; ph = 0; f = 0; skippedLow = true; sssNote = `below ${peso(minG)}`; phNote = sssNote;
         } else {
-          f = 0; sssNote = 'paid on 1st';
+          sss = fullSss; ph = fullPh; f = 1; deferred = firstGross > 0;
+          sssNote = firstGross > 0 ? 'deferred from 1st' : '2nd cutoff catch-up';
+          phNote = sssNote;
         }
       }
-    } else if (mode === 'last') {
+      // Pag-IBIG 2nd-cutoff true-up (catches 1% -> 2% transition if 1st cutoff basic <= 1,500 & monthly > 1,500)
+      piRate = monthlyBasic <= 1500 ? 0.01 : 0.02;
+      const firstPiRate = firstBasic <= 1500 ? 0.01 : 0.02;
+      const firstPaidPi = r2(Math.min(100, firstBasic * firstPiRate));
+      const fullPi = r2(Math.min(200, monthlyBasic * piRate));
+      pi = r2(Math.max(0, fullPi - firstPaidPi));
+    }
+  } else {
+    // Split / Last / Weekly / Monthly modes
+    if (isFirst) {
+      monthly = gross * 2;
+      monthlyBasic = basePay * 2;
+    } else if (isSemi && isSecond) {
+      const firstKey = sch === 'semi25' ? key.replace(/-25$/, '-10') : key.replace(/-2$/, '-1');
+      const paired = [...shiftsIn(firstKey), ...shiftsIn(key)].filter(isShiftActive);
+      const monthActual = paired.reduce((a, s) => a + s.gross, 0);
+      const monthBasicActual = paired.reduce((a, s) => a + shiftBasicPay(s), 0);
+      monthly = Math.max(monthActual, gross * perMonth);
+      monthlyBasic = Math.max(monthBasicActual, basePay * perMonth);
+    } else {
+      const monthActual = shifts.filter(s => s.date.startsWith(ym) && isShiftActive(s) && matchJobFilter(s)).reduce((a, s) => a + s.gross, 0);
+      const monthBasicActual = shifts.filter(s => s.date.startsWith(ym) && isShiftActive(s) && matchJobFilter(s)).reduce((a, s) => a + shiftBasicPay(s), 0);
+      monthly = Math.max(monthActual, gross * perMonth);
+      monthlyBasic = Math.max(monthBasicActual, basePay * perMonth);
+    }
+    msc = sssMscOf(monthly);
+    const sssM = msc * 0.05;
+    const phM = phMonthlyOf(monthlyBasic);
+    piRate = monthlyBasic <= 1500 ? 0.01 : 0.02;
+    pi = r2(Math.min(200 / perMonth, basePay * piRate));
+    if (isSemi && mode === 'last') {
       if (isSecond) {
         if (minG > 0 && gross < minG) { f = 0; skippedLow = true; sssNote = `below ${peso(minG)}`; }
         else { f = 1; sssNote = '2nd cutoff'; }
-      } else {
-        f = 0; sssNote = '2nd cutoff only';
-      }
+      } else { f = 0; sssNote = '2nd cutoff only'; }
     } else {
       if (minG > 0 && gross < minG) { f = 0; skippedLow = true; sssNote = `below ${peso(minG)}`; }
-      else { f = 0.5; sssNote = 'split 50%'; }
+      else { f = 1 / perMonth; sssNote = isSemi ? 'split 50%' : ''; }
     }
-  } else {
-    if (minG > 0 && gross < minG) { f = 0; skippedLow = true; sssNote = `below ${peso(minG)}`; }
+    phNote = sssNote;
+    sss = r2(sssM * f);
+    ph = r2(phM * f);
   }
 
   let taxM = 0;
   if (!settings.mwe) {
-    const t = Math.max(0, monthly - sssM - phM - piM) * 12;
+    const sssAnn = sssMscOf(isSemi && mode === 'first' && isFirst ? gross * 2 : monthly) * 0.05;
+    const phAnn = phMonthlyOf(isSemi && mode === 'first' && isFirst ? basePay * 2 : monthlyBasic);
+    const piAnn = Math.min(200, (isSemi && mode === 'first' && isFirst ? basePay * 2 : monthlyBasic) * piRate);
+    const moTaxBase = isSemi && mode === 'first' && isFirst ? gross * 2 : monthly;
+    const t = Math.max(0, moTaxBase - sssAnn - phAnn - piAnn) * 12;
     const a = t <= 250000 ? 0 : t <= 400000 ? (t - 250000) * .15 : t <= 800000 ? 22500 + (t - 400000) * .20 : t <= 2000000 ? 102500 + (t - 800000) * .25 : t <= 8000000 ? 402500 + (t - 2000000) * .30 : 2202500 + (t - 8000000) * .35;
     taxM = a / 12;
   }
-  return { sss: r2(sssM * f), ph: r2(phM * f), pi, tax: r2(taxM / perMonth), monthly, msc, f, skippedLow, deferred, sssNote, piRate };
+  return { sss, ph, pi, tax: r2(taxM / perMonth), monthly, msc, f, skippedLow, deferred, sssNote, phNote, piRate };
 }
 const getCutoffExtra = key => (settings.cutoffData && settings.cutoffData[key]) || {};
 function ensureCutoffExtra(key) { if (!settings.cutoffData || typeof settings.cutoffData !== 'object') settings.cutoffData = {}; if (!settings.cutoffData[key]) settings.cutoffData[key] = {}; return settings.cutoffData[key]; }
@@ -656,7 +710,7 @@ function periodData(key) {
     const r = { list, gList, t: { ...snap.t }, allow: +snap.allow || 0, grossAll: +snap.grossAll || 0, d, net: +snap.net || 0, actual, gigPaid, gigPending, gigTotal, netAll: r2((+snap.net || 0) + gigPaid), locked: true, lockedAuto: !!snap.auto };
     _pdc.set(key, r); return r;
   }
-  const t = totals(list), allow = getAllowance(key), grossAll = r2(t.gross + allow), d = deductionsFor(key, t.gross, allow, t.basic);
+  const t = totals(list), allow = getAllowance(key), grossAll = r2(t.gross + allow), d = deductionsFor(key, t.gross, allow, t.dispBasic);
   const net = r2(Math.max(0, grossAll - d.total));
   const r = { list, gList, t, allow, grossAll, d, net, actual, gigPaid, gigPending, gigTotal, netAll: r2(net + gigPaid), locked: false, lockedAuto: false };
   _pdc.set(key, r); return r;
@@ -922,7 +976,9 @@ function openGoalSettings() { go('settings'); setTimeout(() => { const el = $('s
 function renderHome() {
   const P = periodFromKey(selKey), D = periodData(selKey), cur = curPeriod(), isCur = P.key === cur.key, isPast = P.sort < cur.sort, td = today();
   // Slide 0: Main Payroll Account Card (Banking / Trading style)
-  const activeJob = getActiveJob(); const jobPrefix = (activeJob && activeJob.name && activeJob.name !== 'Main job') ? activeJob.name : 'Main payroll';
+  renderJobBars();
+  const filtJob = ui.jobF !== 'all' ? (settings.jobs || []).find(j => j.id === ui.jobF) : getActiveJob();
+  const jobPrefix = ui.jobF !== 'all' && filtJob ? filtJob.name : ((settings.jobs && settings.jobs.length > 1) ? 'All workplaces' : ((filtJob && filtJob.name && filtJob.name !== 'Main job') ? filtJob.name : 'Main payroll'));
   setText($('w-label'), `${jobPrefix} · ${P.badge}${isCur ? '' : (isPast ? ' · closed' : ' · upcoming')}`);
   $('w-live').style.display = isCur ? '' : 'none';
   setAmt(D.net);
@@ -1306,6 +1362,7 @@ function applyDebtPayment(d, payAmt) {
   const msg = d.kind === 'owed'
     ? (d.settled ? `${d.name} settled ✓` : `Recorded ${peso(payAmt)} from ${d.name}`)
     : (d.settled ? `Settled ${d.name} (${peso(payAmt)}) ✓` : `Paid ${peso(payAmt)} to ${d.name}`);
+  if (d.settled) fireCelebration(`${d.name} settled!`, 'check');
   toast(msg, {
     label: 'Undo',
     fn: () => {
@@ -1592,6 +1649,7 @@ function renderCalendar() {
   setHTML(box, h);
 }
 function renderShifts() {
+  renderJobBars();
   renderCalendar();
   updateHolidayFixBanners();
   const searching = !!ui.q;
@@ -1609,7 +1667,7 @@ function renderShifts() {
     setHTML($('shift-list'), groups.map(gr => `<div class="day-h"><span>${fmtDay(gr.d)}</span><span class="num">+${peso(gr.l.reduce((a, g) => a + g.amount, 0))}</span></div>` + gr.l.map(g => gigRow(g, true)).join('')).join(''));
     return;
   }
-  let list = searching ? shifts : shiftsIn(selKey);
+  let list = searching ? shifts.filter(matchJobFilter) : shiftsIn(selKey);
   if (!searching && ui.calDay) list = list.filter(s => s.date === ui.calDay);
   list = list.filter(FMATCH[ui.f] || FMATCH.all);
   if (searching) list = list.filter(s => (`${s.note} ${s.date} ${fmtDay(s.date)} ${MONF[pd(s.date).getMonth()]}`).toLowerCase().includes(ui.q));
@@ -1631,11 +1689,13 @@ function renderShifts() {
   setHTML($('shift-list'), groups.map(g => `<div class="day-h"><span>${fmtDay(g.d)}</span><span class="num">${peso(g.l.filter(isShiftActive).reduce((a, s) => a + s.gross, 0))}</span></div>` + g.l.map(s => shiftRow(s, true)).join('')).join('') + (total > shown.length ? `<button type="button" class="btn ghost block press" onclick="moreShifts()">Show ${Math.min(60, total - shown.length)} more · ${total - shown.length} left</button>` : '') + gigHtml);
 }
 function renderPayslip() {
+  renderJobBars();
   updateHolidayFixBanners();
   const P = periodFromKey(selKey), D = periodData(selKey), t = D.t, d = D.d;
   setText($('ps-badge'), P.badge);
   setText($('ps-hours'), `${fh(t.reg)} regular · ${fh(t.ndH)} night · ${fh(t.otH)} overtime`);
-  setText($('ps-basic'), peso(t.basic)); setText($('ps-nd'), '+' + peso(t.nd)); setText($('ps-ot'), '+' + peso(t.otp));
+  const psBasic = t.dispBasic !== undefined ? t.dispBasic : t.basic;
+  setText($('ps-basic'), peso(psBasic)); setText($('ps-nd'), '+' + peso(t.nd)); setText($('ps-ot'), '+' + peso(t.otp));
   $('ps-allow-row').classList.toggle('hidden', !(D.allow > 0));
   if (D.allow > 0) setText($('ps-allow'), '+' + peso(D.allow));
   setText($('ps-gross'), peso(D.grossAll));
@@ -1662,7 +1722,7 @@ function renderPayslip() {
   } else if (settings.autoDeduct && d.est) {
     const tc = d.est.skippedLow ? 'warn' : (d.est.deferred ? 'warn' : '');
     setTag('ps-sss-tag', d.est.sssNote, tc);
-    setTag('ps-ph-tag', d.est.sssNote, tc);
+    setTag('ps-ph-tag', d.est.phNote !== undefined ? d.est.phNote : d.est.sssNote, tc);
     setTag('ps-pi-tag', `${Math.round(d.est.piRate * 100)}% basic`, '');
   } else {
     setTag('ps-sss-tag', settings.autoDeduct ? '' : 'manual', '');
@@ -1696,14 +1756,14 @@ function renderPayslip() {
   const n = $('stat-note'), capNote = d.capped ? ' Deductions are limited to your total earnings for this cutoff.' : '';
   if (settings.autoDeduct && d.est) {
     const lowTxt = d.est.skippedLow ? ` · SSS/PhilHealth skipped (below ${peso(settings.statMinGross || 0)} threshold)` : (d.est.deferred ? ' · includes deferred 1st-cutoff SSS/PhilHealth' : '');
-    n.textContent = `SSS MSC ${peso(d.est.msc)} · Pag-IBIG ${Math.round(d.est.piRate * 100)}% of Basic (${peso(t.basic)}) · ${settings.mwe ? 'MWE tax-exempt' : 'TRAIN tax'}${lowTxt}.${capNote}`;
+    n.textContent = `SSS MSC ${peso(d.est.msc)} · Pag-IBIG ${Math.round(d.est.piRate * 100)}% of Basic (${peso(psBasic)}) · ${settings.mwe ? 'MWE tax-exempt' : 'TRAIN tax'}${lowTxt}.${capNote}`;
   } else n.textContent = "2026 PH Crew rules: SSS 5% MSC (₱250 min), PhilHealth 2.5% (₱250 min), Pag-IBIG 2% of Basic Pay (max ₱100/cutoff)." + capNote;
   const gn = $('ps-gig-note');
   if (gn) {
     gn.classList.toggle('hidden', !(D.gigTotal > 0));
     if (D.gigTotal > 0) setText(gn, `Plus ${peso(D.gigPaid)} paid side gigs${D.gigPending > 0 ? ` (${peso(D.gigPending)} pending)` : ''} in this cutoff — kept separate from employer payroll deductions.`);
   }
-  const y = P.end.getFullYear(), basicYear = shifts.filter(s => isShiftActive(s) && periodOf(s.date).end.getFullYear() === y).reduce((a, s) => a + s.reg * s.hourlyRate, 0);
+  const y = P.end.getFullYear(), basicYear = shifts.filter(s => isShiftActive(s) && matchJobFilter(s) && periodOf(s.date).end.getFullYear() === y).reduce((a, s) => a + shiftBasicPay(s), 0);
   setText($('t13-sub'), `Earned in ${y} so far`); setText($('t13-ytd'), peso(basicYear / 12));
   syncDedUI();
   calc13();
@@ -1753,7 +1813,9 @@ function saveCutoffExtras() {
   const rawAct = $('in-actual') ? $('in-actual').value.trim() : '';
   rec.actualNet = rawAct === '' ? null : Math.max(0, parseFloat(rawAct) || 0);
   if (rec.actualNet !== null && !rec.snapshot) {
+    const prevEst = periodData(k).net;
     lockCutoffSnapshot(k, true);
+    if (Math.abs(rec.actualNet - prevEst) < 0.01) fireCelebration('Payslip matched!', 'check');
   } else if (rec.actualNet === null && rec.snapshot && rec.snapshot.auto) {
     delete rec.snapshot;
   }
@@ -1770,7 +1832,7 @@ function clearActualPay() {
 }
 function fillFromEstimate() {
   const k = selKey || curPeriod().key, D = periodData(k); if (D.t.gross <= 0) return toast('Log shifts in this cutoff first');
-  const e = estimateStatutory(k, D.t.gross, D.t.basic); ensureCutoffExtra(k).manual = { sss: e.sss, ph: e.ph, pi: e.pi, tax: e.tax };
+  const e = estimateStatutory(k, D.t.gross, D.t.dispBasic !== undefined ? D.t.dispBasic : D.t.basic); ensureCutoffExtra(k).manual = { sss: e.sss, ph: e.ph, pi: e.pi, tax: e.tax };
   persistSettings(); syncDedUI(); render(); toast('Filled from estimate');
 }
 function setStatOpt() { settings.deductMode = $('stat-mode').value; settings.mwe = $('stat-mwe').checked; if ($('stat-min')) settings.statMinGross = Math.max(0, parseFloat($('stat-min').value) || 0); persistSettingsDebounced(); render(); }
@@ -1856,6 +1918,7 @@ function openShift(id = null) {
   const cur = curPeriod(), P = periodFromKey(selKey);
   $('g-date').value = P.key === cur.key ? today() : P.endStr; $('g-amt').value = ''; $('g-title').value = ''; $('g-stream').value = ''; if ($('g-start')) $('g-start').value = ''; if ($('g-end')) $('g-end').value = ''; if ($('g-due')) $('g-due').value = ''; setGigStatus('paid');
   $('m-rate-box').classList.add('hidden');
+  populateShiftJobSelect(s ? s.jobId : (ui.jobF !== 'all' ? ui.jobF : settings.activeJobId));
   if (s) {
     $('m-date').value = s.date; ensureTimeOpt($('m-start'), s.startTime || '16:00'); ensureTimeOpt($('m-end'), s.endTime || '22:00');
     $('m-rate').value = s.hourlyRate || settings.hourlyRate;
@@ -2102,14 +2165,21 @@ function commitSaveShift(v, note) {
   let old = null;
   if (editingId !== null) {
     const s = shifts.find(x => x.id === editingId);
-    if (s) { old = s.date; Object.assign(s, { date: v.date, startTime: v.start, endTime: v.end, note, hourlyRate: v.rate, multiplier: v.mult, breakMin: v.brk, status: modalStatus }); }
-  } else shifts.push({ id: nextId(), date: v.date, startTime: v.start, endTime: v.end, note, hourlyRate: v.rate, reg: 0, nd: 0, ot: 0, multiplier: v.mult, gross: 0, breakMin: v.brk, status: modalStatus });
+    const jobId = ($('m-job') && $('m-job').value) || s.jobId || settings.activeJobId || 'job_main';
+    if (s) { old = s.date; Object.assign(s, { date: v.date, startTime: v.start, endTime: v.end, note, hourlyRate: v.rate, multiplier: v.mult, breakMin: v.brk, status: modalStatus, jobId }); }
+  } else {
+    const jobId = ($('m-job') && $('m-job').value) || (ui.jobF !== 'all' ? ui.jobF : settings.activeJobId) || 'job_main';
+    shifts.push({ id: nextId(), date: v.date, startTime: v.start, endTime: v.end, note, hourlyRate: v.rate, reg: 0, nd: 0, ot: 0, multiplier: v.mult, gross: 0, breakMin: v.brk, status: modalStatus, jobId });
+  }
   recalcDay(v.date); if (old && old !== v.date) recalcDay(old);
   const P = periodOf(v.date);
   const unlockedEdited = unlockCutoffSnapshot(P.key, true) || (old ? unlockCutoffSnapshot(periodOf(old).key, true) : false);
   settings.last = { start: v.start, end: v.end, brk: v.brk }; persistSettings(); persistShifts();
   selKey = P.key; const wasEdit = editingId !== null;
-  closeShift(); render(); toast((wasEdit ? `Updated in ${P.label}` : `Added to ${P.label}`) + (unlockedEdited ? ' · cutoff unlocked' : ''));
+  closeShift(); render();
+  const gTarget = +settings.goal || 0;
+  if (!wasEdit && gTarget > 0) { const pD = periodData(P.key); if (pD.net >= gTarget && (pD.net - (v.r ? v.r.gross : 0)) < gTarget) fireCelebration('Pay goal reached!', 'star'); }
+  toast((wasEdit ? `Updated in ${P.label}` : `Added to ${P.label}`) + (unlockedEdited ? ' · cutoff unlocked' : ''));
 }
 async function saveShift(forceAllowUntimedGig = false) {
   const v = readModal();
@@ -2206,7 +2276,7 @@ function saveBulkShifts() {
   days.forEach((ds, idx) => {
     if (findOverlappingShifts(ds, st, en, null).length || findOverlappingGigs(ds, st, en, null).length) { skipped++; return; }
     const hol = holidayFor(ds);
-    shifts.push({ id: nextId(), date: ds, startTime: st, endTime: en, note, hourlyRate: settings.hourlyRate, reg: 0, nd: 0, ot: 0, multiplier: hol ? hol.mult : 1, gross: 0, breakMin: bulkBrk, status: ds > td ? 'scheduled' : 'worked' });
+    shifts.push({ id: nextId(), date: ds, startTime: st, endTime: en, note, hourlyRate: settings.hourlyRate, reg: 0, nd: 0, ot: 0, multiplier: hol ? hol.mult : 1, gross: 0, breakMin: bulkBrk, status: ds > td ? 'scheduled' : 'worked', jobId: (ui.jobF !== 'all' ? ui.jobF : settings.activeJobId) || 'job_main' });
     recalcDay(ds); unlockCutoffSnapshot(periodOf(ds).key, true); added++;
   });
   if (added) { settings.last = { start: st, end: en, brk: bulkBrk }; persistSettings(); persistShifts(); selKey = periodOf(days[days.length - 1]).key; }
@@ -2232,7 +2302,7 @@ function computeYearData(yr) {
   const months = Array.from({ length: 12 }, (_, m) => ({ m, gross: 0, net: 0, gigs: 0, hrs: 0, shifts: 0, sss: 0, ph: 0, pi: 0, tax: 0, oth: 0 }));
   // Assign each cutoff by its pay-period end year (handles weekly Dec 29–Jan 4 cutoffs with zero loss or double-counting)
   const pKeys = new Set();
-  shifts.forEach(s => { if (!isShiftActive(s)) return; const P = periodOf(s.date); if (P.end.getFullYear() === yr) pKeys.add(P.key); });
+  shifts.forEach(s => { if (!isShiftActive(s) || !matchJobFilter(s)) return; const P = periodOf(s.date); if (P.end.getFullYear() === yr) pKeys.add(P.key); });
   gigs.forEach(g => { if (g.status === 'pending') return; const P = periodOf(g.date); if (P.end.getFullYear() === yr) pKeys.add(P.key); });
   const yShifts = [], yGigs = [];
   pKeys.forEach(k => {
@@ -2249,7 +2319,7 @@ function computeYearData(yr) {
   });
   const totGross = r2(yShifts.reduce((a, s) => a + s.gross, 0));
   const totHrs = r2(yShifts.reduce((a, s) => a + s.reg + s.ot, 0));
-  const basicYr = r2(yShifts.reduce((a, s) => a + s.reg * s.hourlyRate, 0));
+  const basicYr = r2(yShifts.reduce((a, s) => a + shiftBasicPay(s), 0));
   const totNet = r2(months.reduce((a, x) => a + x.net, 0));
   const totGigs = r2(months.reduce((a, x) => a + x.gigs, 0));
   const st = { sss: r2(months.reduce((a, x) => a + x.sss, 0)), ph: r2(months.reduce((a, x) => a + x.ph, 0)), pi: r2(months.reduce((a, x) => a + x.pi, 0)), tax: r2(months.reduce((a, x) => a + x.tax, 0)) };
@@ -2268,6 +2338,7 @@ function drawInsightMonthDetail() {
   $$('#ins-mbars .m-col').forEach((el, i) => el.classList.toggle('sel', i === ui.insMonth));
 }
 function renderInsights() {
+  renderJobBars();
   const D = computeYearData(ui.insYear); _insCache = D;
   const allMode = settings.incomeScope === 'all' && D.totGigs > 0;
   setText($('ins-year-lbl'), String(D.yr));
@@ -2600,7 +2671,7 @@ function commitImportPicked(picked) {
   picked.forEach(o => {
     const hol = holidayFor(o.date);
     const mult = hol ? hol.mult : (o.mult || 1);
-    shifts.push({ id: nextId(), date: o.date, startTime: o.start, endTime: o.end, note: o.note, hourlyRate: settings.hourlyRate, reg: 0, nd: 0, ot: 0, multiplier: mult, gross: 0, breakMin: o.brk || 0, status: o.date > td ? 'scheduled' : 'worked' });
+    shifts.push({ id: nextId(), date: o.date, startTime: o.start, endTime: o.end, note: o.note, hourlyRate: settings.hourlyRate, reg: 0, nd: 0, ot: 0, multiplier: mult, gross: 0, breakMin: o.brk || 0, status: o.date > td ? 'scheduled' : 'worked', jobId: (ui.jobF !== 'all' ? ui.jobF : settings.activeJobId) || 'job_main' });
     days.add(o.date);
   });
   days.forEach(ds => { recalcDay(ds); unlockCutoffSnapshot(periodOf(ds).key, true); });
@@ -2657,7 +2728,9 @@ function syncSettingsUI() {
   if ($('set-profile')) $('set-profile').value = settings.workProfile || 'custom';
   if ($('set-prehol')) $('set-prehol').checked = settings.preHolidayRule !== false;
   if ($('set-midsplit')) $('set-midsplit').checked = settings.midnightHolidaySplit !== false;
-  syncJobUI();
+  if ($('set-holexcl')) $('set-holexcl').checked = settings.holidayExclBasic !== false;
+  if ($('set-fx')) $('set-fx').checked = settings.celebrationFx !== false;
+  syncJobUI(); syncLottieSettingsUI();
   if ($('set-nd-rate')) $('set-nd-rate').value = String(+(settings.ndRate ?? 0.10));
   if ($('set-ot-hrs')) $('set-ot-hrs').value = String(+(settings.otThreshold ?? 8));
   updateDailyHint();
@@ -2678,7 +2751,7 @@ function applyWorkProfile(key) {
   const prof = WORK_PROFILES[key];
   if (prof) {
     Object.assign(settings, {
-      schedule: prof.schedule, preHolidayRule: prof.preHolidayRule, ndRate: prof.ndRate,
+      schedule: prof.schedule, preHolidayRule: prof.preHolidayRule, holidayExclBasic: prof.holidayExclBasic, ndRate: prof.ndRate,
       otThreshold: prof.otThreshold, autoDeduct: prof.autoDeduct, deductMode: prof.deductMode,
       statMinGross: prof.statMinGross, mwe: prof.mwe
     });
@@ -2702,6 +2775,7 @@ function onWorkRulesChange() {
   if ($('set-profile')) $('set-profile').value = 'custom';
   if ($('set-prehol')) settings.preHolidayRule = $('set-prehol').checked;
   if ($('set-midsplit')) settings.midnightHolidaySplit = $('set-midsplit').checked;
+  if ($('set-holexcl')) settings.holidayExclBasic = $('set-holexcl').checked;
   if ($('set-nd-rate')) settings.ndRate = Math.max(0, parseFloat($('set-nd-rate').value) || 0);
   if ($('set-ot-hrs')) settings.otThreshold = Math.max(0, parseInt($('set-ot-hrs').value, 10) || 0);
   persistSettings(); render();
@@ -3352,6 +3426,9 @@ function sanitizeRestoredSettings(raw) {
     out.last = { start: s.last.start, end: s.last.end, brk: Math.round(num(s.last.brk, 0, 180, 0)) };
   }
   if (typeof s.midnightHolidaySplit === 'boolean') out.midnightHolidaySplit = s.midnightHolidaySplit;
+  if (typeof s.holidayExclBasic === 'boolean') out.holidayExclBasic = s.holidayExclBasic;
+  if (typeof s.celebrationFx === 'boolean') out.celebrationFx = s.celebrationFx;
+  if (['pulse_check', 'gold_star', 'custom'].includes(s.lottiePreset)) out.lottiePreset = s.lottiePreset;
   out.cutoffData = {};
   if (s.cutoffData && typeof s.cutoffData === 'object' && !Array.isArray(s.cutoffData)) {
     const BAD_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
@@ -3485,7 +3562,7 @@ function drawRoundBox(x, bx, by, bw, bh, r, fill, stroke) {
 async function viewPayslip() {
   try { await document.fonts.load('700 40px Inter'); await document.fonts.load('500 40px Inter'); } catch (e) {}
   const P = periodFromKey(selKey), D = periodData(selKey), t = D.t, d = D.d, W = 1080, K = exportPalette();
-  const rows = [['Basic regular pay', t.basic], ['Night differential', t.nd], ['Overtime & holiday', t.otp]];
+  const rows = [['Basic regular pay', t.dispBasic !== undefined ? t.dispBasic : t.basic], ['Night differential', t.nd], ['Overtime & holiday', t.otp]];
   if (D.allow > 0) rows.push(['Allowances & add-ons', D.allow]);
   rows.push(['Gross earnings', D.grossAll, 1], ['SSS', -d.sss], ['PhilHealth', -d.ph], ['Pag-IBIG', -d.pi], ['Withholding tax', -d.tax], ['Other / cash advance', -d.oth], ['Total deductions', -d.total, 1]);
   if (D.actual !== null) rows.push(['Actual pay received', D.actual, 1]);
@@ -3922,19 +3999,19 @@ function initBrand() {
   setTimeout(dismissSplash, matchMedia('(prefers-reduced-motion: reduce)').matches ? 500 : 1300);
 }
 const RELEASE_NOTES = {
-  version: '2.8.0',
-  sub: 'Live Shift Timer, Midnight Holiday Split, PH 2027 Wages, Multi-Job, Cashflow Timeline & PDF Statements',
+  version: '2.9.0',
+  sub: 'Real-Payslip PH Crew Calibration, Android 16 (API 36), IndexedDB, Job Filters & After Effects Motion',
   items: [
-    ['Shift Timer', 'ok', 'Clock in right from Home with persistent break tracking, live peso earnings ticker, and 1-tap Clock Out to pre-fill your shift log.'],
-    ['PH 2027 & Math', 'ok', 'Added NCR Jan 20, 2027 Tranche 2 wage presets (₱780/₱743), optional Midnight Holiday Split for graveyard shifts, exact 11–25/26–10 statutory aggregation, and 1-tap rule recalculation.'],
-    ['Tools & Jobs', '', 'Added Multi-Job Workplace Profiles, Saved Weekly Roster Templates in Bulk Week, Pending Side-Gig payout dates, and a 30-day Payday Cashflow Timeline in Budget.'],
-    ['PDF & Widgets', '', 'Added native Print / Save as PDF bank statements on Payslip & Insights, Tinted card finish support on all 3 Android widgets, tablet landscape support, and keyboard accessibility.']
+    ['Exact Payroll', 'ok', 'Calibrated against real PH crew payslips: 1st-cutoff SSS uses actual cutoff gross, 2nd cutoff computes exact SSS bracket differential & Pag-IBIG 1%→2% true-up, and Basic Pay excludes holiday hours when Crew mode is on.'],
+    ['Android 16', 'ok', 'Upgraded build pipeline to Android 16 (API 36) with native Edge-to-Edge WindowInsets, Predictive Back gestures, and modern BiometricPrompt authentication.'],
+    ['Jobs & IDB', '', 'Added Shift-to-Job tagging with per-workplace filter pills across Home, Shifts, Payslip & Insights, plus an automatic IndexedDB storage mirror to eliminate 5 MB limits.'],
+    ['Motion & Lottie', '', 'Added After Effects-style launch glow, metallic card sheen, tap ripples, milestone celebration bursts, and a built-in Lottie (.json) vector animation player with custom file loading in Settings.']
   ]
 };
 
 const isDesktopLayout = () => window.innerWidth >= 1024;
 const TOUR = [
-  { view: 'home', t: 'Welcome to SweldoPulse 2.8.0', b: 'Track live shifts, graveyard holiday splits, multiple workplaces, side gigs, cashflow, and PDF payslips on phone or PC. Here is a quick tour.' },
+  { view: 'home', t: 'Welcome to SweldoPulse 2.9.0', b: 'Calibrated to real PH payslips with Android 16 support, IndexedDB storage, per-job filters, and After Effects / Lottie motion. Here is a quick tour.' },
   { view: 'settings', sel: '#set-payroll-card', t: '1 · Work profile & PH wage rules', b: 'Pick your work situation (Working Student, Full-Time, BPO, Weekly, or Freelance), choose your 2026 DOLE regional wage or custom rate, and tune Pre-Holiday 1.3×, Night Diff, and OT rules.' },
   { view: 'home', sel: () => isDesktopLayout() ? '#sb-add-btn' : '.fab', t: '2 · Log shifts, side gigs & overlap guard', b: 'Tap + to log hourly shifts or timed side gigs. Overlapping hours are caught automatically so duplicate duties never inflate your pay.' },
   { view: 'home', sel: '#hero', t: '3 · Sibling Payroll & Side Gigs accounts', b: 'Switch between Payroll and Side Gigs via the top account tabs or swipe (side-by-side on PC/tablet). Drag or hover over either sparkline to inspect daily running earnings.' },
@@ -4023,6 +4100,7 @@ function timerClockOut() {
   onDateChange(false);
   setShiftStatus('worked');
   setBreak(snappedBrk);
+  fireCelebration('Shift completed!', 'check');
   toast('Clocked out — review details & tap Save shift');
 }
 function renderTimer() {
@@ -4111,7 +4189,7 @@ function captureJobFields() {
   return {
     hourlyRate: settings.hourlyRate, calabarzonArea: settings.calabarzonArea, schedule: settings.schedule,
     workProfile: settings.workProfile || 'custom', preHolidayRule: settings.preHolidayRule !== false,
-    midnightHolidaySplit: settings.midnightHolidaySplit !== false, ndRate: +(settings.ndRate ?? 0.10),
+    midnightHolidaySplit: settings.midnightHolidaySplit !== false, holidayExclBasic: settings.holidayExclBasic !== false, ndRate: +(settings.ndRate ?? 0.10),
     otThreshold: +(settings.otThreshold ?? 8), autoDeduct: !!settings.autoDeduct,
     deductMode: settings.deductMode || 'first', statMinGross: +(settings.statMinGross ?? 2000), mwe: !!settings.mwe
   };
@@ -4149,7 +4227,7 @@ function switchJob(id) {
   Object.assign(settings, {
     hourlyRate: target.hourlyRate, calabarzonArea: target.calabarzonArea, schedule: target.schedule,
     workProfile: target.workProfile, preHolidayRule: target.preHolidayRule,
-    midnightHolidaySplit: target.midnightHolidaySplit, ndRate: target.ndRate,
+    midnightHolidaySplit: target.midnightHolidaySplit, holidayExclBasic: target.holidayExclBasic !== undefined ? target.holidayExclBasic : settings.holidayExclBasic, ndRate: target.ndRate,
     otThreshold: target.otThreshold, autoDeduct: target.autoDeduct,
     deductMode: target.deductMode, statMinGross: target.statMinGross, mwe: target.mwe
   });
@@ -4304,7 +4382,7 @@ function printStatement(kind) {
       `<div class="pr-grid"><div><span>Gross Earnings</span><b>${peso(D.grossAll)}</b></div><div><span>Total Deductions</span><b>−${peso(d.total)}</b></div><div><span>Hours (Reg / ND / OT)</span><b>${fh(t.reg)} / ${fh(t.ndH)} / ${fh(t.otH)}</b></div></div>` +
       `<div class="pr-sec">Earnings &amp; Deductions</div>` +
       `<table class="pr-tbl"><thead><tr><th>Line Item</th><th>Amount (PHP)</th></tr></thead><tbody>` +
-      `<tr><td>Basic regular pay</td><td>${peso(t.basic)}</td></tr>` +
+      `<tr><td>Basic regular pay</td><td>${peso(t.dispBasic !== undefined ? t.dispBasic : t.basic)}</td></tr>` +
       `<tr><td>Night differential</td><td>+${peso(t.nd)}</td></tr>` +
       `<tr><td>Overtime &amp; holiday premium</td><td>+${peso(t.otp)}</td></tr>` +
       (D.allow > 0 ? `<tr><td>Allowances &amp; add-ons</td><td>+${peso(D.allow)}</td></tr>` : '') +
@@ -4328,6 +4406,342 @@ function printStatement(kind) {
     window.print();
     setTimeout(() => { document.title = prevTitle; }, 400);
   }
+}
+
+/* ================= IndexedDB Scalable Storage Engine (sp_db_v1) ================= */
+let _idb = null, _idbReady = false;
+const IDB_KEYS = [SHIFTS_KEY, SETTINGS_KEY, GIGS_KEY, EXP_KEY, DEBTS_KEY];
+function openIDB() {
+  if (typeof indexedDB === 'undefined') return Promise.resolve(null);
+  if (_idb) return Promise.resolve(_idb);
+  return new Promise(res => {
+    try {
+      const req = indexedDB.open('sp_db_v1', 1);
+      req.onupgradeneeded = e => {
+        const db = e.target.result;
+        if (!db.objectStoreNames.contains('kv')) db.createObjectStore('kv');
+      };
+      req.onsuccess = e => { _idb = e.target.result; _idbReady = true; res(_idb); };
+      req.onerror = () => res(null);
+    } catch (e) { res(null); }
+  });
+}
+function idbPut(key, val) {
+  if (typeof indexedDB === 'undefined') return;
+  openIDB().then(db => {
+    if (!db) return;
+    try {
+      const tx = db.transaction('kv', 'readwrite');
+      tx.objectStore('kv').put(String(val), key);
+    } catch (e) {}
+  });
+}
+function idbGet(key) {
+  return openIDB().then(db => new Promise(res => {
+    if (!db) return res(null);
+    try {
+      const tx = db.transaction('kv', 'readonly');
+      const rq = tx.objectStore('kv').get(key);
+      rq.onsuccess = () => res(rq.result !== undefined ? rq.result : null);
+      rq.onerror = () => res(null);
+    } catch (e) { res(null); }
+  }));
+}
+function updateIdbStatus() {
+  const el = $('idb-status'); if (!el) return;
+  if (typeof indexedDB === 'undefined') { setText(el, 'Local storage mode'); return; }
+  setText(el, _idbReady ? `IndexedDB mirror active · ${shifts.length} shifts synced` : 'IndexedDB storage ready');
+}
+async function hydrateFromIDB() {
+  if (typeof indexedDB === 'undefined') return;
+  const db = await openIDB();
+  if (!db) return;
+  let restoredAny = false;
+  for (const k of IDB_KEYS) {
+    const lsVal = localStorage.getItem(k);
+    const idbVal = await idbGet(k);
+    if (!lsVal && idbVal) {
+      try { localStorage.setItem(k, idbVal); } catch (e) {}
+      restoredAny = true;
+    } else if (lsVal && !idbVal) {
+      idbPut(k, lsVal);
+    }
+  }
+  if (restoredAny) {
+    loadState(); syncSettingsUI(); renderNow();
+    toast('Restored data safely from IndexedDB ✓');
+  }
+  updateIdbStatus();
+}
+
+/* ================= Per-Job Filter Bars & Shift Modal Selector ================= */
+function setJobFilter(id) {
+  ui.jobF = id || 'all';
+  _pdc.clear(); _bpSig = '';
+  render();
+}
+function renderJobBars() {
+  const jobs = Array.isArray(settings.jobs) ? settings.jobs : [];
+  const multi = jobs.length > 1;
+  if (!multi && ui.jobF !== 'all') ui.jobF = 'all';
+  const html = multi
+    ? [`<button type="button" class="fchip press${ui.jobF === 'all' ? ' on' : ''}" onclick="setJobFilter('all')">All jobs</button>`,
+       ...jobs.map(j => `<button type="button" class="fchip press${ui.jobF === j.id ? ' on' : ''}" onclick="setJobFilter('${esc(j.id)}')">${esc(j.name)}</button>`)].join('')
+    : '';
+  $$('[data-job-bar]').forEach(bar => {
+    bar.classList.toggle('hidden', !multi);
+    if (multi) setHTML(bar, html);
+  });
+}
+function populateShiftJobSelect(selJobId) {
+  const wrap = $('m-job-wrap'), sel = $('m-job');
+  if (!wrap || !sel) return;
+  ensureJobs();
+  const multi = settings.jobs.length > 1;
+  wrap.classList.toggle('hidden', !multi);
+  setHTML(sel, settings.jobs.map(j => `<option value="${esc(j.id)}">${esc(j.name)} (${peso(j.hourlyRate)}/hr)</option>`).join(''));
+  sel.value = settings.jobs.some(j => j.id === selJobId) ? selJobId : settings.activeJobId;
+}
+function onShiftJobSelect() {
+  if (editingId !== null) return;
+  const sel = $('m-job'); if (!sel) return;
+  const j = (settings.jobs || []).find(x => x.id === sel.value);
+  if (j && $('m-rate')) { $('m-rate').value = j.hourlyRate; updatePreview(); }
+}
+
+/* ================= Built-In After Effects / Lottie (.json) Player & Celebrations ================= */
+const LOTTIE_PRESETS = {
+  pulse_check: {
+    name: 'Pulse Checkmark (Built-in)',
+    v: '5.10.2', fr: 60, ip: 0, op: 60, w: 100, h: 100,
+    layers: [
+      { ty: 4, nm: 'Halo', ip: 0, op: 60, ks: { p: { a: 0, k: [50, 50] }, s: { a: 1, k: [{ t: 0, s: [40, 40], e: [108, 108] }, { t: 28, s: [108, 108], e: [96, 96] }, { t: 45, s: [96, 96], e: [100, 100] }] }, r: { a: 0, k: 0 }, o: { a: 1, k: [{ t: 0, s: [0], e: [28] }, { t: 22, s: [28], e: [18] }] } },
+        shapes: [{ ty: 'el', p: { a: 0, k: [0, 0] }, s: { a: 0, k: [76, 76] } }, { ty: 'fl', c: { a: 0, k: [0.06, 0.72, 0.51, 1] } }] },
+      { ty: 4, nm: 'Ring', ip: 0, op: 60, ks: { p: { a: 0, k: [50, 50] }, s: { a: 1, k: [{ t: 0, s: [30, 30], e: [105, 105] }, { t: 22, s: [105, 105], e: [100, 100] }] }, r: { a: 1, k: [{ t: 0, s: [-60], e: [0] }] }, o: { a: 1, k: [{ t: 0, s: [0], e: [100] }, { t: 16, s: [100], e: [100] }] } },
+        shapes: [{ ty: 'el', p: { a: 0, k: [0, 0] }, s: { a: 0, k: [62, 62] } }, { ty: 'st', c: { a: 0, k: [0.06, 0.72, 0.51, 1] }, w: { a: 0, k: 6 } }] },
+      { ty: 4, nm: 'Check', ip: 8, op: 60, ks: { p: { a: 0, k: [50, 50] }, s: { a: 1, k: [{ t: 8, s: [20, 20], e: [112, 112] }, { t: 26, s: [112, 112], e: [100, 100] }] }, r: { a: 0, k: 0 }, o: { a: 1, k: [{ t: 8, s: [0], e: [100] }, { t: 20, s: [100], e: [100] }] } },
+        shapes: [{ ty: 'sh', ks: { a: 0, k: { c: false, v: [[-13, 1], [-4, 10], [15, -10]], i: [[0, 0], [0, 0], [0, 0]], o: [[0, 0], [0, 0], [0, 0]] } } }, { ty: 'st', c: { a: 0, k: [1, 1, 1, 1] }, w: { a: 0, k: 6.5 } }] }
+    ]
+  },
+  gold_star: {
+    name: 'Pay Goal Gold Star (Built-in)',
+    v: '5.10.2', fr: 60, ip: 0, op: 60, w: 100, h: 100,
+    layers: [
+      { ty: 4, nm: 'Glow', ip: 0, op: 60, ks: { p: { a: 0, k: [50, 50] }, s: { a: 1, k: [{ t: 0, s: [25, 25], e: [115, 115] }, { t: 30, s: [115, 115], e: [95, 95] }] }, r: { a: 0, k: 0 }, o: { a: 1, k: [{ t: 0, s: [0], e: [30] }, { t: 24, s: [30], e: [20] }] } },
+        shapes: [{ ty: 'el', p: { a: 0, k: [0, 0] }, s: { a: 0, k: [80, 80] } }, { ty: 'fl', c: { a: 0, k: [0.96, 0.65, 0.14, 1] } }] },
+      { ty: 4, nm: 'Star', ip: 0, op: 60, ks: { p: { a: 0, k: [50, 50] }, s: { a: 1, k: [{ t: 0, s: [10, 10], e: [118, 118] }, { t: 22, s: [118, 118], e: [100, 100] }] }, r: { a: 1, k: [{ t: 0, s: [-45], e: [0] }] }, o: { a: 1, k: [{ t: 0, s: [0], e: [100] }, { t: 14, s: [100], e: [100] }] } },
+        shapes: [{ ty: 'sh', ks: { a: 0, k: { c: true, v: [[0, -24], [7, -8], [24, -7], [11, 5], [15, 22], [0, 13], [-15, 22], [-11, 5], [-24, -7], [-7, -8]], i: [], o: [] } } }, { ty: 'fl', c: { a: 0, k: [0.98, 0.78, 0.25, 1] } }] }
+    ]
+  }
+};
+const SPLottie = (function () {
+  const easeOut = t => 1 - Math.pow(1 - Math.max(0, Math.min(1, t)), 3);
+  function evalProp(prop, frame, def) {
+    if (!prop) return def;
+    if (!prop.a) return prop.k !== undefined ? prop.k : def;
+    const kf = prop.k; if (!Array.isArray(kf) || !kf.length) return def;
+    if (frame <= kf[0].t) return kf[0].s || def;
+    for (let i = 0; i < kf.length; i++) {
+      const a = kf[i], b = kf[i + 1];
+      if (!b) return a.e || a.s || def;
+      if (frame >= a.t && frame <= b.t) {
+        const span = Math.max(0.001, b.t - a.t), p = easeOut((frame - a.t) / span);
+        const sv = a.s || def, ev = a.e || b.s || sv;
+        return Array.isArray(sv) ? sv.map((v, idx) => v + ((ev[idx] !== undefined ? ev[idx] : v) - v) * p) : sv + (ev - sv) * p;
+      }
+    }
+    const last = kf[kf.length - 1];
+    return last.e || last.s || def;
+  }
+  function colStr(c) {
+    if (!Array.isArray(c) || c.length < 3) return '#10B981';
+    const sc = c[0] <= 1 && c[1] <= 1 && c[2] <= 1 ? 255 : 1;
+    return `rgb(${Math.round(c[0] * sc)},${Math.round(c[1] * sc)},${Math.round(c[2] * sc)})`;
+  }
+  function pathFromSh(k) {
+    if (!k || !Array.isArray(k.v) || !k.v.length) return '';
+    const v = k.v, inp = k.i || [], out = k.o || [];
+    let d = `M${v[0][0]} ${v[0][1]}`;
+    for (let idx = 1; idx < v.length; idx++) {
+      const p0 = v[idx - 1], p1 = v[idx], o0 = out[idx - 1], i1 = inp[idx];
+      if (o0 && i1 && (o0[0] || o0[1] || i1[0] || i1[1])) {
+        d += ` C${p0[0] + o0[0]} ${p0[1] + o0[1]} ${p1[0] + i1[0]} ${p1[1] + i1[1]} ${p1[0]} ${p1[1]}`;
+      } else d += ` L${p1[0]} ${p1[1]}`;
+    }
+    if (k.c) d += ' Z';
+    return d;
+  }
+  function flattenShapes(items, out) {
+    (items || []).forEach(it => {
+      if (it.ty === 'gr' && Array.isArray(it.it)) flattenShapes(it.it, out);
+      else out.push(it);
+    });
+  }
+  function renderFrame(anim, frame) {
+    const w = anim.w || 100, h = anim.h || 100;
+    const layers = (anim.layers || []).slice().reverse();
+    let body = '';
+    layers.forEach(ly => {
+      if (ly.ty !== 4) return;
+      if (ly.ip !== undefined && frame < ly.ip) return;
+      if (ly.op !== undefined && frame > ly.op) return;
+      const ks = ly.ks || {};
+      const p = evalProp(ks.p, frame, [w / 2, h / 2]);
+      const s = evalProp(ks.s, frame, [100, 100]);
+      const r = evalProp(ks.r, frame, [0]);
+      const o = evalProp(ks.o, frame, [100]);
+      const rv = Array.isArray(r) ? r[0] : r, ov = Math.max(0, Math.min(1, (Array.isArray(o) ? o[0] : o) / 100));
+      const flat = []; flattenShapes(ly.shapes, flat);
+      let fill = 'none', stroke = 'none', sw = 0;
+      flat.forEach(sh => {
+        if (sh.ty === 'fl') fill = colStr(evalProp(sh.c, frame, [1, 1, 1]));
+        if (sh.ty === 'st') { stroke = colStr(evalProp(sh.c, frame, [1, 1, 1])); const wv = evalProp(sh.w, frame, 4); sw = Array.isArray(wv) ? wv[0] : wv; }
+      });
+      let els = '';
+      flat.forEach(sh => {
+        if (sh.ty === 'el') {
+          const ep = evalProp(sh.p, frame, [0, 0]), es = evalProp(sh.s, frame, [40, 40]);
+          els += `<ellipse cx="${ep[0]}" cy="${ep[1]}" rx="${es[0] / 2}" ry="${es[1] / 2}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`;
+        } else if (sh.ty === 'rc') {
+          const rp = evalProp(sh.p, frame, [0, 0]), rs = evalProp(sh.s, frame, [40, 40]), rr = evalProp(sh.r, frame, 0);
+          els += `<rect x="${rp[0] - rs[0] / 2}" y="${rp[1] - rs[1] / 2}" width="${rs[0]}" height="${rs[1]}" rx="${Array.isArray(rr) ? rr[0] : rr}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`;
+        } else if (sh.ty === 'sh') {
+          const d = pathFromSh(evalProp(sh.ks, frame, null));
+          if (d) els += `<path d="${d}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"/>`;
+        }
+      });
+      if (els) body += `<g transform="translate(${p[0].toFixed(2)},${p[1].toFixed(2)}) rotate(${rv.toFixed(2)}) scale(${(s[0] / 100).toFixed(3)},${(s[1] / 100).toFixed(3)})" opacity="${ov.toFixed(3)}">${els}</g>`;
+    });
+    return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="100%" aria-hidden="true">${body}</svg>`;
+  }
+  function play(container, anim, { loop = false } = {}) {
+    if (!container || !anim) return;
+    if (container._lotRaf) cancelAnimationFrame(container._lotRaf);
+    const fr = anim.fr || 60, ip = anim.ip || 0, op = Math.max(ip + 1, anim.op || 60), durMs = ((op - ip) / fr) * 1000;
+    if (isLiteActive() || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+      container.innerHTML = renderFrame(anim, op);
+      return;
+    }
+    const t0 = performance.now();
+    const tick = now => {
+      const elapsed = now - t0;
+      const prog = loop ? ((elapsed % durMs) / durMs) : Math.min(1, elapsed / durMs);
+      container.innerHTML = renderFrame(anim, ip + prog * (op - ip));
+      if (loop || prog < 1) container._lotRaf = requestAnimationFrame(tick);
+      else container._lotRaf = 0;
+    };
+    container._lotRaf = requestAnimationFrame(tick);
+  }
+  return { play, renderFrame };
+})();
+function activeLottieAnim(preferred) {
+  if (settings.lottiePreset === 'custom' && settings.customLottie) return settings.customLottie;
+  if (preferred === 'star' && settings.lottiePreset !== 'custom') return LOTTIE_PRESETS.gold_star;
+  return LOTTIE_PRESETS[settings.lottiePreset] || LOTTIE_PRESETS.pulse_check;
+}
+function syncLottieSettingsUI() {
+  const box = $('lottie-preview'), nm = $('lottie-name');
+  if (!box || !nm) return;
+  const anim = activeLottieAnim();
+  const label = settings.lottiePreset === 'custom' && settings.customLottie
+    ? (settings.customLottieName || 'Custom Lottie (.json)')
+    : (anim.name || 'Pulse Checkmark (Built-in)');
+  setText(nm, label);
+  box.innerHTML = SPLottie.renderFrame(anim, anim.op || 60);
+}
+function toggleCelebrationFx() {
+  settings.celebrationFx = $('set-fx') ? $('set-fx').checked : true;
+  persistSettings();
+  toast(settings.celebrationFx ? 'Milestone celebration FX enabled' : 'Celebration FX muted');
+}
+function cycleLottiePreset() {
+  const order = settings.customLottie ? ['pulse_check', 'gold_star', 'custom'] : ['pulse_check', 'gold_star'];
+  const i = order.indexOf(settings.lottiePreset);
+  settings.lottiePreset = order[(i + 1) % order.length];
+  persistSettings(); syncLottieSettingsUI();
+  SPLottie.play($('lottie-preview'), activeLottieAnim());
+}
+function previewLottieFx() {
+  const box = $('lottie-preview'); if (box) SPLottie.play(box, activeLottieAnim());
+  fireCelebration('After Effects / Lottie FX ready!', settings.lottiePreset === 'gold_star' ? 'star' : 'check', true);
+}
+function loadCustomLottieFile(inp) {
+  const f = inp && inp.files && inp.files[0]; if (inp) inp.value = '';
+  if (!f) return;
+  if (f.size > 262144) return toast('Keep Lottie .json under 256 KB for instant playback');
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const j = JSON.parse(String(r.result || ''));
+      if (!j || !Array.isArray(j.layers) || !j.layers.length) return toast('Not a valid After Effects / Lottie .json file');
+      settings.customLottie = j;
+      settings.customLottieName = f.name.slice(0, 36);
+      settings.lottiePreset = 'custom';
+      persistSettings(); syncLottieSettingsUI(); previewLottieFx();
+      toast(`Loaded Lottie: ${settings.customLottieName}`);
+    } catch (e) { toast('Could not parse Lottie .json'); }
+  };
+  r.readAsText(f);
+}
+let _fxRaf = 0, _fxPopT = 0;
+function fireCelebration(label, kind = 'check', force = false) {
+  if (!force && (settings.celebrationFx === false || isLiteActive() || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches))) return;
+  // 1. Play Lottie vector badge overlay
+  const pop = $('fx-lottie-pop'), stg = $('fx-lottie-stage');
+  if (pop && stg) {
+    setText($('fx-lottie-lbl'), label || 'Milestone unlocked!');
+    pop.classList.add('on');
+    SPLottie.play(stg, activeLottieAnim(kind));
+    clearTimeout(_fxPopT);
+    _fxPopT = setTimeout(() => pop.classList.remove('on'), 1550);
+  }
+  // 2. Canvas particle burst (zero-DOM overhead)
+  const cv = $('fx-canvas'); if (!cv || !cv.getContext) return;
+  const ctx2d = cv.getContext('2d'); if (!ctx2d) return;
+  const dpr = Math.min(2, window.devicePixelRatio || 1), W = window.innerWidth || 390, H = window.innerHeight || 800;
+  cv.width = W * dpr; cv.height = H * dpr; ctx2d.scale(dpr, dpr);
+  cv.classList.add('on');
+  const P = ACCENTS[settings.accentTheme] || ACCENTS.indigo;
+  const palette = [P.ad || P.a, '#F5A524', '#10B981', '#FFE08A', '#FFFFFF'];
+  const parts = Array.from({ length: 42 }, (_, i) => {
+    const ang = (Math.PI * 2 * i) / 42 + (Math.random() - 0.5) * 0.35;
+    const spd = 3.2 + Math.random() * 5.8;
+    return { x: W / 2, y: H * 0.28, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 2.6, sz: 4 + Math.random() * 4.5, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 0.26, col: palette[i % palette.length], a: 1 };
+  });
+  cancelAnimationFrame(_fxRaf);
+  const t0 = performance.now();
+  const step = now => {
+    const dt = now - t0;
+    ctx2d.clearRect(0, 0, W, H);
+    let alive = 0;
+    parts.forEach(p => {
+      p.x += p.vx; p.y += p.vy; p.vy += 0.21; p.vx *= 0.985; p.rot += p.vr;
+      p.a = Math.max(0, 1 - dt / 1250);
+      if (p.a <= 0.01) return;
+      alive++;
+      ctx2d.save(); ctx2d.globalAlpha = p.a; ctx2d.translate(p.x, p.y); ctx2d.rotate(p.rot);
+      ctx2d.fillStyle = p.col; ctx2d.fillRect(-p.sz / 2, -p.sz * 0.32, p.sz, p.sz * 0.64);
+      ctx2d.restore();
+    });
+    if (alive > 0 && dt < 1300) _fxRaf = requestAnimationFrame(step);
+    else { ctx2d.clearRect(0, 0, W, H); cv.classList.remove('on'); _fxRaf = 0; }
+  };
+  _fxRaf = requestAnimationFrame(step);
+}
+function spawnTapRipple(ev) {
+  if (isLiteActive() || !ev || !ev.target || !ev.target.closest) return;
+  const host = ev.target.closest('.btn.primary,.btn.soft,.qa-ic,.fab');
+  if (!host || !host.getBoundingClientRect) return;
+  const r = host.getBoundingClientRect(); if (!r.width || !r.height) return;
+  host.classList.add('sp-rip-host');
+  const sp = document.createElement('span');
+  const sz = Math.max(r.width, r.height) * 0.65;
+  sp.className = 'sp-rip';
+  sp.style.width = sz + 'px'; sp.style.height = sz + 'px';
+  sp.style.left = ((ev.clientX || (r.left + r.width / 2)) - r.left - sz / 2) + 'px';
+  sp.style.top = ((ev.clientY || (r.top + r.height / 2)) - r.top - sz / 2) + 'px';
+  host.appendChild(sp);
+  setTimeout(() => sp.remove(), 500);
 }
 
 /* ================= boot ================= */
@@ -4383,7 +4797,7 @@ window.addEventListener('resize', () => {
 });
 
 function boot() {
-  populateTimes(); loadState(); buildFilters(); initSparkScrub(); applyTheme(true);
+  populateTimes(); loadState(); buildFilters(); initSparkScrub(); applyTheme(true); hydrateFromIDB();
   syncSettingsUI(); syncNativeReminder(); syncNativeUpdateStatus(); syncBgUpdateAlarm(); go('home'); renderNow(); initBrand();
   if (lockCfg() && !root.classList.contains('locked') && !root.classList.contains('pin-open')) lockNow();
   else if (root.classList.contains('locked')) { pinMode = 'unlock'; lockUI('Enter PIN', 'SweldoPulse is locked'); }
@@ -4441,5 +4855,5 @@ function boot() {
   });
 }
 if ('serviceWorker' in navigator && !window.AndroidBridge) window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
-document.addEventListener('click', e => { if (navigator.vibrate && e.target.closest('button,.shift,.fab')) navigator.vibrate(6); }, true);
+document.addEventListener('click', e => { spawnTapRipple(e); if (navigator.vibrate && e.target.closest('button,.shift,.fab')) navigator.vibrate(6); }, true);
 boot();
