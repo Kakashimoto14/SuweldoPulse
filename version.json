@@ -1,7 +1,7 @@
 {
-  "version": "2.9.1",
+  "version": "2.10.0",
   "apkUrl": "https://github.com/Kakashimoto14/SuweldoPulse/releases/latest",
-  "apkName": "SweldoPulse-v2.9.1.apk",
+  "apkName": "SweldoPulse-v2.10.0.apk",
   "apkSize": "Latest Build",
-  "notes": "SweldoPulse 2.9.1: Unified clean Settings hub with category filters, upgraded Payslip (Retro Pay, 1st-cutoff pairing audit, take-home bar, 1-tap bulk cutoff rate), Smart 13th-Month YTD calculator (payslip baseline + BIR \u20b190k check), exact-minute & late/undertime biometric shift logging, plus 10 stability & Android 16 fixes."
+  "notes": "SweldoPulse 2.10.0: simpler navigation (Home, Shifts, Money, Payslip; Settings in the top gear), earned vs planned pay on Home, per-job overtime and night-diff rules, separate OT / premium / holiday pay lines, local holidays editor with auto-updating holiday list, encrypted Documents backup, and 20+ bug fixes."
 }

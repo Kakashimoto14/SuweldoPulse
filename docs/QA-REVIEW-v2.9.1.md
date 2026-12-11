@@ -143,3 +143,15 @@ Problems and recommendations:
 3. HR labeling: pre-holiday default OFF, "company policy" labels, rest day and double holiday types, unworked holiday pay.
 4. Earned vs projected (B7), importer (B8), contrast and font-size pass.
 5. Features 1–3 from section 6.
+
+---
+
+## Resolution in v2.10.0
+
+- **Fixed:** all bugs B1–B18, the security and privacy holes (the Documents backup is now encrypted, Forgot PIN erases every copy, and the web build has security headers), the HR and payroll items, and the UI/UX items listed above.
+- **Correction to this review:** the item that said "excluding holiday hours from basic understates the 13th month" was wrong. DOLE's 13th-month guidelines leave premium, night differential and holiday pay out of basic salary, so the existing calculation stays. v2.10.0 only makes the label clearer and separates earned pay from planned shifts.
+- **Not changed:** if your jobs use different cutoff schedules, shifts are still grouped by the active job's schedule.
+- **Verification:**
+  - 33 engine tests run in CI.
+  - A 74-step browser walkthrough was run before release: first shift, navigation, settings, local holidays, holiday pay, importer, rest day, corrupt-data boot, PIN, and every view at 320, 390 and 1366 px in light and dark.
+- **Play Protect:** see `docs/PLAY_PROTECT.md`.

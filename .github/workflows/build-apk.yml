@@ -6,9 +6,17 @@ on:
       - main
     tags:
       - 'v*'
+  pull_request:
+    branches:
+      - main
 
+# Least privilege: tests only read; the release job alone may write.
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
@@ -16,14 +24,21 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
       - name: Run SweldoPulse pay, statutory & schedule engine tests
         run: node scripts/test_engine.js
+      - name: Check holidays.json is valid
+        run: node -e "const h=JSON.parse(require('fs').readFileSync('holidays.json','utf8'));if(!h.years)process.exit(1)"
 
   apk:
     name: Build & Sign APK (Android 16 / API 36)
     needs: test
     if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
