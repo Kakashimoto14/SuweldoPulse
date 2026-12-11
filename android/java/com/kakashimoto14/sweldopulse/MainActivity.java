@@ -114,6 +114,7 @@ public class MainActivity extends Activity {
             FrameLayout.LayoutParams.MATCH_PARENT
         ));
         if (Build.VERSION.SDK_INT >= 30) {
+            try { getWindow().setDecorFitsSystemWindows(false); } catch (Throwable ignored) { }
             rootContainer.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
                 @Override
                 public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
@@ -539,7 +540,7 @@ public class MainActivity extends Activity {
             Intent launch = new Intent(MainActivity.this, MainActivity.class);
             launch.putExtra("open_update_install", true);
             launch.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-            int flags = PendingIntent.FLAG_UPDATE_CURRENT | 0x04000000;
+            int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
             PendingIntent pi = PendingIntent.getActivity(MainActivity.this, 3, launch, flags);
             String vLabel = (version != null && version.length() > 0) ? (version.startsWith("v") ? version : "v" + version) : "Update";
             nb.setSmallIcon(R.drawable.ic_stat_pulse)
@@ -1462,7 +1463,7 @@ public class MainActivity extends Activity {
                 Intent launch = new Intent(MainActivity.this, MainActivity.class);
                 launch.putExtra("open_log_shift", true);
                 launch.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-                int flags = PendingIntent.FLAG_UPDATE_CURRENT | 0x04000000;
+                int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
                 PendingIntent pi = PendingIntent.getActivity(MainActivity.this, 0, launch, flags);
                 nb.setSmallIcon(R.drawable.ic_stat_pulse).setColor(0xFF4F46E5).setContentTitle(title).setContentText(body).setContentIntent(pi).setAutoCancel(true);
                 nm.notify(notifId++, nb.build());

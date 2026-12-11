@@ -370,7 +370,7 @@ public class ReminderReceiver extends BroadcastReceiver {
     static void runBackgroundUpdateCheck(Context ctx) {
         SharedPreferences sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         String repo = sp.getString(KEY_UPD_REPO, "Kakashimoto14/SuweldoPulse");
-        String curVer = sp.getString(KEY_UPD_CUR, "2.9.0");
+        String curVer = sp.getString(KEY_UPD_CUR, "2.9.1");
         String lastNotified = sp.getString(KEY_UPD_NOTIFIED, "");
         if (repo == null || !repo.matches("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")) return;
         HttpURLConnection conn = null;
@@ -425,7 +425,7 @@ public class ReminderReceiver extends BroadcastReceiver {
         SharedPreferences.Editor ed = sp.edit()
             .putBoolean(KEY_UPD_ON, enabled)
             .putString(KEY_UPD_REPO, (repo != null && repo.length() > 0) ? repo : "Kakashimoto14/SuweldoPulse")
-            .putString(KEY_UPD_CUR, (curVer != null && curVer.length() > 0) ? curVer : "2.9.0");
+            .putString(KEY_UPD_CUR, (curVer != null && curVer.length() > 0) ? curVer : "2.9.1");
         ed.apply();
         if (enabled) scheduleUpdateAlarm(ctx);
         else cancelAlarm(ctx, ACTION_UPD, REQ_UPD);
@@ -446,7 +446,7 @@ public class ReminderReceiver extends BroadcastReceiver {
     static PendingIntent alarmIntent(Context ctx, String action, int reqCode) {
         Intent i = new Intent(ctx, ReminderReceiver.class);
         i.setAction(action);
-        int flags = PendingIntent.FLAG_UPDATE_CURRENT | 0x04000000;
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
         return PendingIntent.getBroadcast(ctx, reqCode, i, flags);
     }
 
@@ -512,7 +512,7 @@ public class ReminderReceiver extends BroadcastReceiver {
                 launch.putExtra("open_tab", targetTab);
             }
             launch.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-            int flags = PendingIntent.FLAG_UPDATE_CURRENT | 0x04000000;
+            int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
             PendingIntent pi = PendingIntent.getActivity(ctx, notifId + 50, launch, flags);
 
             nb.setSmallIcon(R.drawable.ic_stat_pulse)

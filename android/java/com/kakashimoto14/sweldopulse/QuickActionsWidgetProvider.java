@@ -82,7 +82,7 @@ public class QuickActionsWidgetProvider extends AppWidgetProvider {
             rv.setTextColor(R.id.qa_spend, t1);
             rv.setTextColor(R.id.qa_dues, t1);
 
-            int flags = PendingIntent.FLAG_UPDATE_CURRENT | 0x04000000;
+            int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
 
             Intent i1 = new Intent(ctx, MainActivity.class);
             i1.setAction("com.kakashimoto14.sweldopulse.QA_SHIFT");

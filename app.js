@@ -1,4 +1,4 @@
-const APP_VERSION = '2.9.0';
+const APP_VERSION = '2.9.1';
 const DEFAULT_REPO = 'Kakashimoto14/SuweldoPulse';
 const SHIFTS_KEY = 'sweldo_pulse_shifts_v2', SETTINGS_KEY = 'sweldo_pulse_settings_v2', GIGS_KEY = 'sweldo_pulse_gigs_v1', EXP_KEY = 'sweldo_pulse_expenses_v1', DEBTS_KEY = 'sweldo_pulse_debts_v1', LOCK_KEY = 'sweldo_pulse_lock_v1', BK_KEY = 'sweldo_pulse_last_backup', TOUR_KEY = 'sweldo_pulse_tour_done_v1';
 const $ = id => document.getElementById(id), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -41,10 +41,10 @@ let settings = {
   dueNotifEnabled: true, dueNotifTime: '09:00', planNudgeEnabled: true, maskWidgetWhenLocked: true, allowScreenshots: false,
   workProfile: 'crew', preHolidayRule: true, midnightHolidaySplit: true, ndRate: 0.10, otThreshold: 8, liteMode: 'auto', cardStyle: 'surface', notifiedUpdVer: '', updEtag: '', updCachedRel: null,
   holidayExclBasic: true, celebrationFx: true, lottiePreset: 'pulse_check', customLottie: null, customLottieName: '',
-  rosterTemplates: [], activeTimer: null, jobs: [], activeJobId: ''
+  t13Ytd: {}, rosterTemplates: [], activeTimer: null, jobs: [], activeJobId: ''
 };
 let selKey = '', periodKeys = [], curView = 'home';
-const ui = { f: 'all', q: '', sort: 'desc', limit: 60, cal: false, calDay: '', budTab: 'overview', dueF: 'all', insTab: 'overview', insYear: new Date().getFullYear(), insMonth: new Date().getMonth(), jobF: 'all' };
+const ui = { f: 'all', q: '', sort: 'desc', limit: 60, cal: false, calDay: '', budTab: 'overview', dueF: 'all', insTab: 'overview', insYear: new Date().getFullYear(), insMonth: new Date().getMonth(), jobF: 'all', t13Mode: 'auto', setCat: 'all', exactTime: false };
 let editingId = null, editingGigId = null, editingVaultId = null, editingBillId = null, editingDebtId = null, modalKind = 'shift', modalBrk = 0, modalStatus = 'worked', modalGigStatus = 'paid', expCat = 'needs', billCat = 'needs', debtKind = 'paylater', budNet = 0, checkinShiftId = null;
 
 const ACCENTS = {
@@ -74,7 +74,11 @@ const PH_WAGE_PRESETS = {
   r3_nonagri: { rate: 75.00, daily: 600, chip: 'Region III' },
   r6_nonagri: { rate: 73.75, daily: 590, chip: 'Region VI' },
   r7_classa: { rate: 72.75, daily: 582, chip: 'Region VII' },
-  r11_nonagri: { rate: 67.50, daily: 540, chip: 'Region XI' }
+  r1_nonagri: { rate: 68.13, daily: 545, chip: 'Region I' },
+  r11_nonagri: { rate: 67.50, daily: 540, chip: 'Region XI' },
+  r2_nonagri: { rate: 66.25, daily: 530, chip: 'Region II' },
+  r12_2027: { rate: 62.63, daily: 501, chip: 'Region XII' },
+  r5_nonagri: { rate: 60.00, daily: 480, chip: 'Region V' }
 };
 const WORK_PROFILES = {
   crew: { label: 'Working Student / Part-Time Crew', schedule: 'semi', preHolidayRule: true, holidayExclBasic: true, ndRate: 0.10, otThreshold: 8, autoDeduct: true, deductMode: 'first', statMinGross: 2000, mwe: true },
@@ -103,6 +107,7 @@ function loadState() {
   if (typeof settings.holidayExclBasic !== 'boolean') settings.holidayExclBasic = settings.workProfile === 'crew';
   if (typeof settings.celebrationFx !== 'boolean') settings.celebrationFx = true;
   if (!['pulse_check', 'gold_star', 'custom'].includes(settings.lottiePreset)) settings.lottiePreset = 'pulse_check';
+  if (!settings.t13Ytd || typeof settings.t13Ytd !== 'object') settings.t13Ytd = {};
   if (!Array.isArray(settings.rosterTemplates)) settings.rosterTemplates = [];
   if (!Array.isArray(settings.jobs)) settings.jobs = [];
   if (!isFinite(Number(settings.ndRate))) settings.ndRate = 0.10;
@@ -134,7 +139,7 @@ function normalizeShifts(arr, onRepair) {
   return arr.filter(s => s && /^\d{4}-\d{2}-\d{2}$/.test(s.date) && isFinite(s.gross)).map(s => ({
     id: uniqueIdOf(s.id, seen, onRepair), date: s.date, startTime: s.startTime || '', endTime: s.endTime || '', note: s.note || '',
     hourlyRate: +s.hourlyRate || settings.hourlyRate, reg: +s.reg || 0, nd: +s.nd || 0, ot: +s.ot || 0, multiplier: +s.multiplier || 1,
-    gross: +s.gross || 0, ndPay: s.ndPay === undefined ? undefined : +s.ndPay, breakMin: +s.breakMin || 0,
+    gross: +s.gross || 0, ndPay: s.ndPay === undefined ? undefined : +s.ndPay, breakMin: +s.breakMin || 0, lateMin: Math.max(0, Math.round(+s.lateMin || 0)),
     status: (s.status === 'worked' || s.status === 'scheduled' || s.status === 'cancelled') ? s.status : '',
     jobId: String(s.jobId || settings.activeJobId || 'job_main')
   }));
@@ -268,6 +273,7 @@ function applyTheme(first) {
   $$('#card-style-seg button').forEach(b => b.classList.toggle('on', b.dataset.cs === cs));
   $$('.theme-sw').forEach(b => b.classList.toggle('on', b.dataset.theme === settings.accentTheme));
   if (!first && typeof syncWidget === 'function') syncWidget();
+  if (typeof updateSettingsSummaries === 'function') updateSettingsSummaries();
 }
 let themeBusy = false;
 function switchTheme(apply, origin) {
@@ -371,7 +377,8 @@ const HOL_FIXED = { '01-01': ["New Year's Day", 2], '04-09': ['Araw ng Kagitinga
 const HOL_YEAR = {
   2026: { '02-17': ['Chinese New Year', 1.3], '03-20': ["Eid'l Fitr", 2], '04-02': ['Maundy Thursday', 2], '04-03': ['Good Friday', 2], '04-04': ['Black Saturday', 1.3], '05-27': ["Eid'l Adha", 2], '11-02': ["All Souls' Day", 1.3], '12-24': ['Christmas Eve', 1.3] },
   2027: { '02-06': ['Chinese New Year', 1.3], '03-10': ["Eid'l Fitr", 2], '03-25': ['Maundy Thursday', 2], '03-26': ['Good Friday', 2], '03-27': ['Black Saturday', 1.3], '05-17': ["Eid'l Adha", 2], '11-02': ["All Souls' Day", 1.3], '12-24': ['Christmas Eve', 1.3] },
-  2028: { '01-26': ['Chinese New Year', 1.3], '02-27': ["Eid'l Fitr", 2], '04-13': ['Maundy Thursday', 2], '04-14': ['Good Friday', 2], '04-15': ['Black Saturday', 1.3], '05-05': ["Eid'l Adha", 2], '11-02': ["All Souls' Day", 1.3], '12-24': ['Christmas Eve', 1.3] }
+  2028: { '01-26': ['Chinese New Year', 1.3], '02-27': ["Eid'l Fitr", 2], '04-13': ['Maundy Thursday', 2], '04-14': ['Good Friday', 2], '04-15': ['Black Saturday', 1.3], '05-05': ["Eid'l Adha", 2], '11-02': ["All Souls' Day", 1.3], '12-24': ['Christmas Eve', 1.3] },
+  2029: { '02-13': ['Chinese New Year', 1.3], '02-14': ["Eid'l Fitr", 2], '03-29': ['Maundy Thursday', 2], '03-30': ['Good Friday', 2], '03-31': ['Black Saturday', 1.3], '04-24': ["Eid'l Adha", 2], '11-02': ["All Souls' Day", 1.3], '12-24': ['Christmas Eve', 1.3] }
 };
 function baseHolidayFor(ds) {
   if (!ds || !/^\d{4}-\d{2}-\d{2}$/.test(ds)) return null;
@@ -454,10 +461,12 @@ function nextDayMultFor(ds) {
   const nextHol = holidayFor(dstr(addDays(pd(ds), 1)));
   return nextHol ? nextHol.mult : 1;
 }
-function calcPay({ start, end, mult, rate, brk = 0, prior = 0, ndRate = null, otHrs = null, nextMult = null }) {
+function calcPay({ start, end, mult, rate, brk = 0, lateMin = 0, prior = 0, ndRate = null, otHrs = null, nextMult = null }) {
   let s = tmin(start), e = tmin(end);
   if (s === e) return null;
   if (e < s) e += 1440;
+  const late = Math.max(0, Math.min(Math.round(+lateMin || 0), e - s - 1));
+  if (late > 0) s += late;
   const span = e - s;
   brk = Math.min(brk, Math.max(0, span - 1));
   const bs = s + Math.floor((span - brk) / 2), be = bs + brk;
@@ -499,7 +508,7 @@ function recalcDay(date) {
   let prior = 0;
   list.forEach(s => {
     const active = isShiftActive(s);
-    const r = calcPay({ start: s.startTime, end: s.endTime, mult: s.multiplier, rate: s.hourlyRate, brk: s.breakMin || 0, prior: active ? prior : 0, nextMult: nm });
+    const r = calcPay({ start: s.startTime, end: s.endTime, mult: s.multiplier, rate: s.hourlyRate, brk: s.breakMin || 0, lateMin: s.lateMin || 0, prior: active ? prior : 0, nextMult: nm });
     if (!r) return; s.reg = r.reg; s.ot = r.ot; s.nd = r.nd; s.ndPay = r.ndPay; s.gross = r.gross;
     if (active) prior += r.paid;
   });
@@ -523,7 +532,7 @@ function totals(list) {
 /* ================= statutory & tax (2026–2027 PH Crew & DOLE Calibrated) ================= */
 const sssMscOf = amt => Math.min(35000, Math.max(5000, Math.floor((amt + 250) / 500) * 500));
 const phMonthlyOf = basic => Math.min(100000, Math.max(10000, basic)) * 0.025;
-function estimateStatutory(key, gross, basic) {
+function estimateStatutory(key, gross, basic, ignoreJobFilter = false) {
   const sch = settings.schedule, perMonth = sch === 'monthly' ? 1 : (sch === 'weekly' ? 52 / 12 : 2);
   const basePay = (basic !== undefined && basic >= 0) ? basic : gross;
   const isSemi = sch === 'semi' || sch === 'semi25';
@@ -554,8 +563,9 @@ function estimateStatutory(key, gross, basic) {
     } else {
       // 2nd cutoff: true-up actual 1st + 2nd cutoff monthly totals (exact SSS bracket diff & Pag-IBIG 1%->2% true-up)
       const firstKey = sch === 'semi25' ? key.replace(/-25$/, '-10') : key.replace(/-2$/, '-1');
-      const firstList = shiftsIn(firstKey).filter(isShiftActive);
-      const firstGross = r2(firstList.reduce((a, s) => a + s.gross, 0));
+      const firstList = shiftsIn(firstKey, ignoreJobFilter).filter(isShiftActive);
+      const firstRetro = getRetroPay(firstKey);
+      const firstGross = r2(firstList.reduce((a, s) => a + s.gross, 0) + firstRetro);
       const firstBasic = r2(firstList.reduce((a, s) => a + shiftBasicPay(s), 0));
       monthly = r2(firstGross + gross);
       monthlyBasic = r2(firstBasic + basePay);
@@ -594,14 +604,14 @@ function estimateStatutory(key, gross, basic) {
       monthlyBasic = basePay * 2;
     } else if (isSemi && isSecond) {
       const firstKey = sch === 'semi25' ? key.replace(/-25$/, '-10') : key.replace(/-2$/, '-1');
-      const paired = [...shiftsIn(firstKey), ...shiftsIn(key)].filter(isShiftActive);
-      const monthActual = paired.reduce((a, s) => a + s.gross, 0);
+      const paired = [...shiftsIn(firstKey, ignoreJobFilter), ...shiftsIn(key, ignoreJobFilter)].filter(isShiftActive);
+      const monthActual = paired.reduce((a, s) => a + s.gross, 0) + getRetroPay(firstKey) + getRetroPay(key);
       const monthBasicActual = paired.reduce((a, s) => a + shiftBasicPay(s), 0);
       monthly = Math.max(monthActual, gross * perMonth);
       monthlyBasic = Math.max(monthBasicActual, basePay * perMonth);
     } else {
-      const monthActual = shifts.filter(s => s.date.startsWith(ym) && isShiftActive(s) && matchJobFilter(s)).reduce((a, s) => a + s.gross, 0);
-      const monthBasicActual = shifts.filter(s => s.date.startsWith(ym) && isShiftActive(s) && matchJobFilter(s)).reduce((a, s) => a + shiftBasicPay(s), 0);
+      const monthActual = shifts.filter(s => s.date.startsWith(ym) && isShiftActive(s) && (ignoreJobFilter || matchJobFilter(s))).reduce((a, s) => a + s.gross, 0);
+      const monthBasicActual = shifts.filter(s => s.date.startsWith(ym) && isShiftActive(s) && (ignoreJobFilter || matchJobFilter(s))).reduce((a, s) => a + shiftBasicPay(s), 0);
       monthly = Math.max(monthActual, gross * perMonth);
       monthlyBasic = Math.max(monthBasicActual, basePay * perMonth);
     }
@@ -634,28 +644,41 @@ function estimateStatutory(key, gross, basic) {
     const a = t <= 250000 ? 0 : t <= 400000 ? (t - 250000) * .15 : t <= 800000 ? 22500 + (t - 400000) * .20 : t <= 2000000 ? 102500 + (t - 800000) * .25 : t <= 8000000 ? 402500 + (t - 2000000) * .30 : 2202500 + (t - 8000000) * .35;
     taxM = a / 12;
   }
-  return { sss, ph, pi, tax: r2(taxM / perMonth), monthly, msc, f, skippedLow, deferred, sssNote, phNote, piRate };
+  let pairInfo = null;
+  if (isSemi && isSecond) {
+    const fk = sch === 'semi25' ? key.replace(/-25$/, '-10') : key.replace(/-2$/, '-1');
+    const fl = shiftsIn(fk, ignoreJobFilter).filter(isShiftActive);
+    const fg = r2(fl.reduce((a, s) => a + s.gross, 0) + getRetroPay(fk));
+    const fb = r2(fl.reduce((a, s) => a + shiftBasicPay(s), 0));
+    const fPaid = minG > 0 ? fg >= minG : fg > 0;
+    const fSss = (mode === 'first' && fPaid) ? r2(sssMscOf(fg) * 0.05) : 0;
+    const fPi = r2(Math.min(100, fb * (fb <= 1500 ? 0.01 : 0.02)));
+    pairInfo = { firstKey: fk, firstGross: fg, firstBasic: fb, firstSss: fSss, firstPi: fPi, firstShifts: fl.length };
+  }
+  return { sss, ph, pi, tax: r2(taxM / perMonth), monthly, msc, f, skippedLow, deferred, sssNote, phNote, piRate, pairInfo };
 }
 const getCutoffExtra = key => (settings.cutoffData && settings.cutoffData[key]) || {};
 function ensureCutoffExtra(key) { if (!settings.cutoffData || typeof settings.cutoffData !== 'object') settings.cutoffData = {}; if (!settings.cutoffData[key]) settings.cutoffData[key] = {}; return settings.cutoffData[key]; }
 const getAllowance = key => r2(Math.max(0, +getCutoffExtra(key).allowance || 0));
+const getRetroPay = key => r2(Math.max(0, +getCutoffExtra(key).retroPay || 0));
 const getOtherDed = key => r2(Math.max(0, +(getCutoffExtra(key).otherDed !== undefined ? getCutoffExtra(key).otherDed : 0) || 0));
 const getManualDed = key => { const m = getCutoffExtra(key).manual; return m ? { sss: +m.sss || 0, ph: +m.ph || 0, pi: +m.pi || 0, tax: +m.tax || 0 } : { sss: +settings.sss || 0, ph: +settings.philhealth || 0, pi: +settings.pagibig || 0, tax: +settings.tax || 0 }; };
 const getActualNet = key => { const v = getCutoffExtra(key).actualNet; return (v === null || v === undefined || v === '') ? null : r2(Math.max(0, +v)); };
-function deductionsFor(key, gross, allow = 0, basic = 0) {
+function deductionsFor(key, gross, allow = 0, basic = 0, retro = 0, ignoreJobFilter = false) {
   const z = { sss: 0, ph: 0, pi: 0, tax: 0, oth: 0, total: 0, est: null };
-  const grossAll = r2(gross + allow);
+  const statGross = r2(gross + retro);
+  const grossAll = r2(statGross + allow);
   if (grossAll <= 0) return z;
   let d;
   if (settings.autoDeduct) {
-    if (gross > 0) { const e = estimateStatutory(key, gross, basic); d = { sss: e.sss, ph: e.ph, pi: e.pi, tax: e.tax, est: e }; }
+    if (statGross > 0) { const e = estimateStatutory(key, statGross, basic, ignoreJobFilter); d = { sss: e.sss, ph: e.ph, pi: e.pi, tax: e.tax, est: e }; }
     else d = { sss: 0, ph: 0, pi: 0, tax: 0, est: null };
   } else {
     const m = getManualDed(key); d = { sss: m.sss, ph: m.ph, pi: m.pi, tax: m.tax, est: null };
   }
   d.oth = getOtherDed(key);
   let tot = d.sss + d.ph + d.pi + d.tax + d.oth;
-  if (tot > grossAll) { // deductions can never exceed total earnings in the cutoff
+  if (tot > grossAll) {
     const f = grossAll / tot; ['sss', 'ph', 'pi', 'tax', 'oth'].forEach(k => { d[k] = Math.floor(d[k] * f * 100) / 100; }); d.capped = true;
   }
   d.total = r2(d.sss + d.ph + d.pi + d.tax + d.oth); return d;
@@ -669,10 +692,10 @@ function lockCutoffSnapshot(key, isAuto) {
   const ex = ensureCutoffExtra(k);
   delete ex.snapshot;
   _pdc.clear();
-  const D = periodData(k);
+  const D = periodData(k, true);
   ex.snapshot = {
     lockedAt: Date.now(), auto: !!isAuto,
-    t: { ...D.t }, allow: D.allow, grossAll: D.grossAll,
+    t: { ...D.t }, retro: D.retro || 0, allow: D.allow, grossAll: D.grossAll,
     d: { sss: D.d.sss, ph: D.d.ph, pi: D.d.pi, tax: D.d.tax, oth: D.d.oth, total: D.d.total, capped: !!D.d.capped },
     net: D.net
   };
@@ -691,29 +714,31 @@ function unlockCutoffSnapshot(key, quiet) {
 function toggleCutoffLock() {
   const k = selKey || curPeriod().key;
   if (getCutoffSnapshot(k)) { unlockCutoffSnapshot(k, false); return; }
-  const D = periodData(k);
+  const D = periodData(k, true);
   if (D.grossAll <= 0) return toast('Log shifts in this cutoff before locking');
   lockCutoffSnapshot(k, false);
   persistSettings(); render();
   toast('Payslip snapshot locked ✓');
 }
-function periodData(key) {
-  const list = shiftsIn(key); if (_pdc.has(key)) return _pdc.get(key);
+function periodData(key, ignoreJobFilter = false) {
+  const list = shiftsIn(key, ignoreJobFilter);
+  const ck = (ignoreJobFilter ? 'ALL|' : `${ui.jobF}|`) + key;
+  if (_pdc.has(ck)) return _pdc.get(ck);
   const gList = gigsIn(key);
   const actual = getActualNet(key);
   const gigPaid = r2(gList.filter(g => g.status !== 'pending').reduce((a, g) => a + g.amount, 0));
   const gigPending = r2(gList.filter(g => g.status === 'pending').reduce((a, g) => a + g.amount, 0));
   const gigTotal = r2(gigPaid + gigPending);
-  const snap = getCutoffSnapshot(key);
+  const snap = (ignoreJobFilter || ui.jobF === 'all') ? getCutoffSnapshot(key) : null;
   if (snap) {
     const d = { sss: +snap.d.sss || 0, ph: +snap.d.ph || 0, pi: +snap.d.pi || 0, tax: +snap.d.tax || 0, oth: +snap.d.oth || 0, total: +snap.d.total || 0, capped: !!snap.d.capped, est: null };
-    const r = { list, gList, t: { ...snap.t }, allow: +snap.allow || 0, grossAll: +snap.grossAll || 0, d, net: +snap.net || 0, actual, gigPaid, gigPending, gigTotal, netAll: r2((+snap.net || 0) + gigPaid), locked: true, lockedAuto: !!snap.auto };
-    _pdc.set(key, r); return r;
+    const r = { list, gList, t: { ...snap.t }, retro: +snap.retro || 0, allow: +snap.allow || 0, grossAll: +snap.grossAll || 0, d, net: +snap.net || 0, actual, gigPaid, gigPending, gigTotal, netAll: r2((+snap.net || 0) + gigPaid), locked: true, lockedAuto: !!snap.auto };
+    _pdc.set(ck, r); return r;
   }
-  const t = totals(list), allow = getAllowance(key), grossAll = r2(t.gross + allow), d = deductionsFor(key, t.gross, allow, t.dispBasic);
+  const t = totals(list), retro = getRetroPay(key), allow = getAllowance(key), grossAll = r2(t.gross + retro + allow), d = deductionsFor(key, t.gross, allow, t.dispBasic, retro, ignoreJobFilter);
   const net = r2(Math.max(0, grossAll - d.total));
-  const r = { list, gList, t, allow, grossAll, d, net, actual, gigPaid, gigPending, gigTotal, netAll: r2(net + gigPaid), locked: false, lockedAuto: false };
-  _pdc.set(key, r); return r;
+  const r = { list, gList, t, retro, allow, grossAll, d, net, actual, gigPaid, gigPending, gigTotal, netAll: r2(net + gigPaid), locked: false, lockedAuto: false };
+  _pdc.set(ck, r); return r;
 }
 
 /* ================= navigation ================= */
@@ -789,6 +814,7 @@ function shiftRow(s, del) {
     if (s.nd > 0) b.push(`<span class="dot-b nd">${fh(s.nd)} ND</span>`);
     if (s.ot > 0) b.push(`<span class="dot-b ot">${fh(s.ot)} OT</span>`);
     if (s.multiplier > 1) b.push(`<span class="dot-b hl">${s.multiplier}×</span>`);
+    if (s.lateMin > 0) b.push(`<span class="dot-b cx">−${s.lateMin}m</span>`);
     if (st === 'scheduled') b.push(`<span class="dot-b sc">Planned</span>`);
   }
   return `<div class="shift press${st === 'cancelled' ? ' cancelled' : ''}" role="button" tabindex="0" onclick="openShift(${s.id})"><div class="tag${s.multiplier > 1 ? ' hol' : ''}">${grouped ? `<b>${+(s.reg + s.ot).toFixed(1)}</b><small>hrs</small>` : `<b>${d.getDate()}</b><small>${DOW[d.getDay()]}</small>`}</div>
@@ -929,7 +955,7 @@ function setGigAmt(val) {
 function syncWidget() {
   if (!window.AndroidBridge) return;
   try {
-    const cur = curPeriod(), D = periodData(cur.key), td = today();
+    const cur = curPeriod(), D = periodData(cur.key, true), td = today();
     const left = Math.max(0, dayNum(cur.endStr) - dayNum(td));
     const netText = money(D.net);
     const badgeText = `${cur.badge} · ${left === 0 ? 'ends today' : left + 'd left'}`;
@@ -972,7 +998,7 @@ function syncWidget() {
     }
   } catch (e) {}
 }
-function openGoalSettings() { go('settings'); setTimeout(() => { const el = $('set-goal'); if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.focus(); } }, 220); }
+function openGoalSettings() { openSettingsGroup('payroll'); setTimeout(() => { const el = $('set-goal'); if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.focus(); } }, 220); }
 function renderHome() {
   const P = periodFromKey(selKey), D = periodData(selKey), cur = curPeriod(), isCur = P.key === cur.key, isPast = P.sort < cur.sort, td = today();
   // Slide 0: Main Payroll Account Card (Banking / Trading style)
@@ -1604,7 +1630,7 @@ async function deleteVaultFromSheet() {
 function budRead() { return ['bi-n', 'bi-w', 'bi-s'].map(id => Math.max(0, parseFloat($(id).value) || 0)); }
 function budgetInput() { const [a, b, c] = budRead(), t = Math.round((a + b + c) * 10) / 10, ok = Math.abs(t - 100) < .01, el = $('bud-total'); setText(el, ok ? '100% ✓' : `${t}% — must be 100`); el.className = 'chip num ' + (ok ? 'ok' : 'bad'); $('bud-save').disabled = !ok; }
 function budgetPreset(a, b, c) { $('bi-n').value = a; $('bi-w').value = b; $('bi-s').value = c; budgetInput(); }
-function saveBudget() { const [a, b, c] = budRead(); if (Math.abs(a + b + c - 100) >= .01) return; settings.budgetNeeds = a; settings.budgetWants = b; settings.budgetSavings = c; persistSettings(); render(); toast(`Budget saved (${a}/${b}/${c})`); }
+function saveBudget() { const [a, b, c] = budRead(); if (Math.abs(a + b + c - 100) >= .01) return; settings.budgetNeeds = a; settings.budgetWants = b; settings.budgetSavings = c; persistSettings(); syncSettingsBudgetUI(); updateSettingsSummaries(); render(); toast(`Budget saved (${a}/${b}/${c})`); }
 
 const FILTERS = [['all', 'All'], ['reg', 'Regular'], ['spc', 'Special'], ['hol', 'Holiday'], ['night', 'Night'], ['ot', 'Overtime'], ['plan', 'Planned'], ['gigs', 'Side gigs']];
 function buildFilters() { $('shift-filters').innerHTML = FILTERS.map(([k, l]) => `<button type="button" class="fchip press" data-f="${k}" onclick="setFilter('${k}')">${l}</button>`).join(''); setFilter(ui.f, true); }
@@ -1694,8 +1720,34 @@ function renderPayslip() {
   const P = periodFromKey(selKey), D = periodData(selKey), t = D.t, d = D.d;
   setText($('ps-badge'), P.badge);
   setText($('ps-hours'), `${fh(t.reg)} regular · ${fh(t.ndH)} night · ${fh(t.otH)} overtime`);
+  const ratioBox = $('ps-ratio');
+  if (ratioBox) {
+    ratioBox.classList.toggle('hidden', !(D.grossAll > 0));
+    if (D.grossAll > 0) {
+      const keptPct = Math.max(0, Math.min(100, Math.round((D.net / D.grossAll) * 1000) / 10));
+      const dedPct = Math.max(0, Math.round((100 - keptPct) * 10) / 10);
+      setText($('ps-kept-pct'), `${keptPct}%`);
+      setText($('ps-eff-rate'), t.hrs > 0 ? `Eff. ${peso(r2(D.grossAll / t.hrs))}/hr` : `${t.n} shifts`);
+      if ($('ps-bar-kept')) $('ps-bar-kept').style.width = keptPct + '%';
+      if ($('ps-bar-ded')) $('ps-bar-ded').style.width = dedPct + '%';
+    }
+  }
+  const pairBox = $('ps-pair-audit'), pi = d.est && d.est.pairInfo;
+  if (pairBox) {
+    const showPair = !!(pi && !D.locked && (pi.firstGross > 0 || pi.firstShifts > 0));
+    pairBox.classList.toggle('hidden', !showPair);
+    if (showPair) {
+      pairBox.dataset.fk = pi.firstKey;
+      const fp = periodFromKey(pi.firstKey);
+      setHTML($('ps-pair-txt'), `Paired w/ <b>${esc(fp.label)}</b> · ${peso(pi.firstGross)} gross (${pi.firstShifts} sh) · ${peso(pi.firstSss)} SSS · ${peso(pi.firstPi)} Pag-IBIG`);
+    }
+  }
   const psBasic = t.dispBasic !== undefined ? t.dispBasic : t.basic;
   setText($('ps-basic'), peso(psBasic)); setText($('ps-nd'), '+' + peso(t.nd)); setText($('ps-ot'), '+' + peso(t.otp));
+  if ($('ps-retro-row')) {
+    $('ps-retro-row').classList.toggle('hidden', !(D.retro > 0));
+    if (D.retro > 0) setText($('ps-retro'), '+' + peso(D.retro));
+  }
   $('ps-allow-row').classList.toggle('hidden', !(D.allow > 0));
   if (D.allow > 0) setText($('ps-allow'), '+' + peso(D.allow));
   setText($('ps-gross'), peso(D.grossAll));
@@ -1757,18 +1809,122 @@ function renderPayslip() {
   if (settings.autoDeduct && d.est) {
     const lowTxt = d.est.skippedLow ? ` · SSS/PhilHealth skipped (below ${peso(settings.statMinGross || 0)} threshold)` : (d.est.deferred ? ' · includes deferred 1st-cutoff SSS/PhilHealth' : '');
     n.textContent = `SSS MSC ${peso(d.est.msc)} · Pag-IBIG ${Math.round(d.est.piRate * 100)}% of Basic (${peso(psBasic)}) · ${settings.mwe ? 'MWE tax-exempt' : 'TRAIN tax'}${lowTxt}.${capNote}`;
-  } else n.textContent = "2026 PH Crew rules: SSS 5% MSC (₱250 min), PhilHealth 2.5% (₱250 min), Pag-IBIG 2% of Basic Pay (max ₱100/cutoff)." + capNote;
+  } else n.textContent = "2026–2027 PH rules: SSS 5% MSC (₱250 min), PhilHealth 2.5% (₱250 min), Pag-IBIG 2% of Basic Pay (max ₱200/mo)." + capNote;
   const gn = $('ps-gig-note');
   if (gn) {
     gn.classList.toggle('hidden', !(D.gigTotal > 0));
     if (D.gigTotal > 0) setText(gn, `Plus ${peso(D.gigPaid)} paid side gigs${D.gigPending > 0 ? ` (${peso(D.gigPending)} pending)` : ''} in this cutoff — kept separate from employer payroll deductions.`);
   }
-  const y = P.end.getFullYear(), basicYear = shifts.filter(s => isShiftActive(s) && matchJobFilter(s) && periodOf(s.date).end.getFullYear() === y).reduce((a, s) => a + shiftBasicPay(s), 0);
-  setText($('t13-sub'), `Earned in ${y} so far`); setText($('t13-ytd'), peso(basicYear / 12));
   syncDedUI();
-  calc13();
+  renderSmart13th(P.end.getFullYear());
 }
-function calc13() { const h = +$('t13-hrs').value || 0, m = +$('t13-mo').value || 12; setText($('t13-res'), peso(h * (52 / 12) * m * settings.hourlyRate / 12)); }
+function computeSmart13th(yr) {
+  const y = yr || new Date().getFullYear();
+  const yShifts = shifts.filter(s => isShiftActive(s) && matchJobFilter(s) && periodOf(s.date).end.getFullYear() === y);
+  const loggedBasic = r2(yShifts.reduce((a, s) => a + shiftBasicPay(s), 0));
+  const activeMonths = new Set(yShifts.map(s => periodOf(s.date).end.getMonth()));
+  const mCount = activeMonths.size;
+  const maxMo = mCount ? Math.max(...activeMonths) : new Date().getMonth();
+  const remMonths = Math.max(0, 11 - maxMo);
+  const avgMoBasic = mCount > 0 ? loggedBasic / mCount : 0;
+  const projectedBasic = r2(loggedBasic + avgMoBasic * remMonths);
+  const rec = (settings.t13Ytd && settings.t13Ytd[String(y)]) || {};
+  const baseAmt = r2(Math.max(0, +rec.amount || 0));
+  const baseDate = /^\d{4}-\d{2}-\d{2}$/.test(rec.asOf || '') ? rec.asOf : '';
+  const afterBasic = baseDate
+    ? r2(yShifts.filter(s => s.date > baseDate).reduce((a, s) => a + shiftBasicPay(s), 0))
+    : 0;
+  const combinedBasic = r2(baseAmt + afterBasic);
+  return {
+    yr: y, loggedBasic, earnedLogged: r2(loggedBasic / 12), activeMonths: mCount, remMonths,
+    avgMoBasic: r2(avgMoBasic), projectedLogged: r2(projectedBasic / 12),
+    baseAmt, baseDate, afterBasic, combinedBasic, earnedCombined: r2(combinedBasic / 12)
+  };
+}
+function setT13Mode(m) {
+  ui.t13Mode = ['auto', 'ytd', 'custom'].includes(m) ? m : 'auto';
+  $$('#t13-mode button').forEach(b => b.classList.toggle('on', b.dataset.tm === ui.t13Mode));
+  ['auto', 'ytd', 'custom'].forEach(k => { const el = $('t13-p-' + k); if (el) el.classList.toggle('hidden', k !== ui.t13Mode); });
+  renderSmart13th(periodFromKey(selKey || curPeriod().key).end.getFullYear());
+}
+function saveT13Ytd() {
+  const y = String(periodFromKey(selKey || curPeriod().key).end.getFullYear());
+  if (!settings.t13Ytd || typeof settings.t13Ytd !== 'object') settings.t13Ytd = {};
+  const amt = r2(Math.max(0, parseFloat($('t13-base-amt') ? $('t13-base-amt').value : 0) || 0));
+  const asOf = ($('t13-base-date') && $('t13-base-date').value) || '';
+  settings.t13Ytd[y] = { amount: amt, asOf };
+  persistSettingsDebounced();
+  renderSmart13th(+y);
+}
+function updateT13TaxBadge(val) {
+  const chip = $('t13-tax-chip'), note = $('t13-tax-note');
+  if (!chip || !note) return;
+  const ceiling = 90000;
+  if (val <= ceiling) {
+    setText(chip, 'Tax-free'); chip.className = 'chip ok num';
+    setText(note, `BIR TRAIN Law: ${peso(val)} is within the ₱90,000 tax-exempt ceiling (100% tax-free).`);
+  } else {
+    const excess = r2(val - ceiling);
+    setText(chip, `+${shortPeso(excess)} taxable`); chip.className = 'chip warn num';
+    setText(note, `Exceeds ₱90,000 tax-free ceiling by ${peso(excess)} (excess is subject to income tax).`);
+  }
+}
+function renderSmart13th(yr) {
+  const y = yr || periodFromKey(selKey || curPeriod().key).end.getFullYear();
+  const s = computeSmart13th(y);
+  $$('#t13-mode button').forEach(b => b.classList.toggle('on', b.dataset.tm === ui.t13Mode));
+  ['auto', 'ytd', 'custom'].forEach(k => { const el = $('t13-p-' + k); if (el) el.classList.toggle('hidden', k !== ui.t13Mode); });
+  const ba = $('t13-base-amt'), bd = $('t13-base-date');
+  if (ba && document.activeElement !== ba) ba.value = s.baseAmt > 0 ? s.baseAmt : '';
+  if (bd && document.activeElement !== bd) bd.value = s.baseDate || '';
+  const rEl = $('t13-rate');
+  if (rEl && !rEl.value && document.activeElement !== rEl) rEl.value = settings.hourlyRate;
+
+  setText($('t13-logged-basic'), peso(s.loggedBasic));
+  setText($('t13-pace-proj'), peso(s.projectedLogged));
+  setText($('t13-pace-note'), s.activeMonths > 0
+    ? `${s.activeMonths} active month${s.activeMonths > 1 ? 's' : ''} · avg ${peso(s.avgMoBasic)}/mo basic${s.remMonths > 0 ? ` · +${s.remMonths} mo left to Dec` : ' · full year reached'}`
+    : `Log regular shifts in ${y} or switch to Payslip YTD to enter your employer YTD Basic.`);
+  setText($('t13-after-basic'), '+' + peso(s.afterBasic));
+  setText($('t13-comb-basic'), peso(s.combinedBasic));
+  setText($('t13-ytd-note'), s.baseAmt > 0
+    ? (s.baseDate ? `Payslip YTD ${peso(s.baseAmt)} + shifts logged after ${fmtDay(s.baseDate)} (${peso(s.afterBasic)}) ÷ 12.` : `Payslip YTD ${peso(s.baseAmt)} ÷ 12. Set an “As of” date to auto-add newer logged shifts.`)
+    : 'Enter the YTD BASIC from your latest printed payslip — SweldoPulse auto-adds newer shifts and divides by 12.');
+
+  if (ui.t13Mode === 'ytd') {
+    setText($('t13-sub'), `Payslip YTD (${y}) · ${peso(s.earnedCombined)}`);
+    setText($('t13-hero-lbl'), `13th-month (${y} Payslip YTD)`);
+    setText($('t13-hero-sub'), `${peso(s.combinedBasic)} YTD Basic ÷ 12`);
+    setText($('t13-ytd'), peso(s.earnedCombined));
+    updateT13TaxBadge(s.earnedCombined);
+  } else if (ui.t13Mode === 'custom') {
+    calc13();
+  } else {
+    setText($('t13-sub'), `Earned in ${y} · ${peso(s.earnedLogged)}`);
+    setText($('t13-hero-lbl'), `Earned so far (${y})`);
+    setText($('t13-hero-sub'), `${peso(s.loggedBasic)} logged Basic ÷ 12`);
+    setText($('t13-ytd'), peso(s.earnedLogged));
+    updateT13TaxBadge(s.earnedLogged);
+  }
+}
+function calc13() {
+  const h = Math.max(0, parseFloat($('t13-hrs') ? $('t13-hrs').value : 24) || 0);
+  const rt = Math.max(0, parseFloat($('t13-rate') ? $('t13-rate').value : settings.hourlyRate) || settings.hourlyRate);
+  const m = Math.max(1, Math.min(12, parseInt($('t13-mo') ? $('t13-mo').value : 12, 10) || 12));
+  const res = r2(h * (52 / 12) * m * rt / 12);
+  setText($('t13-res'), peso(res));
+  if (ui.t13Mode === 'custom') {
+    setText($('t13-sub'), `Planner · ${peso(res)}`);
+    setText($('t13-hero-lbl'), `Projected 13th-month (${m} mo)`);
+    setText($('t13-hero-sub'), `${h}h/wk × ${peso(rt)}/hr × ${m} mo ÷ 12`);
+    setText($('t13-ytd'), peso(res));
+    updateT13TaxBadge(res);
+  }
+}
+function jumpPairedFirstCutoff() {
+  const fk = $('ps-pair-audit') && $('ps-pair-audit').dataset.fk;
+  if (fk) { selectPeriod(fk); toast('Opened paired 1st cutoff'); }
+}
 let _rq = 0;
 const dirty = { home: true, shifts: true, deductions: true, insights: true };
 const RENDERERS = { home: () => renderHome(), budget: () => renderHome(), shifts: () => renderShifts(), deductions: () => renderPayslip(), insights: () => renderInsights() };
@@ -1783,9 +1939,14 @@ function syncDedUI() {
   $('ded-auto').classList.toggle('hidden', !settings.autoDeduct); $('ded-manual').classList.toggle('hidden', !!settings.autoDeduct);
   $('stat-mode').value = settings.deductMode || 'first'; $('stat-mwe').checked = !!settings.mwe;
   const smEl = $('stat-min'); if (smEl && document.activeElement !== smEl) smEl.value = (settings.statMinGross !== undefined && settings.statMinGross !== null) ? settings.statMinGross : 2000;
-  const k = selKey || curPeriod().key, m = getManualDed(k), allow = getAllowance(k), oth = getOtherDed(k), act = getActualNet(k);
+  if ($('set-autoded')) $('set-autoded').checked = !!settings.autoDeduct;
+  if ($('set-stat-opts')) $('set-stat-opts').classList.toggle('hidden', !settings.autoDeduct);
+  if ($('set-stat-mode')) $('set-stat-mode').value = settings.deductMode || 'first';
+  if ($('set-stat-mwe')) $('set-stat-mwe').checked = !!settings.mwe;
+  const ssm = $('set-stat-min'); if (ssm && document.activeElement !== ssm) ssm.value = (settings.statMinGross !== undefined && settings.statMinGross !== null) ? settings.statMinGross : 2000;
+  const k = selKey || curPeriod().key, m = getManualDed(k), retro = getRetroPay(k), allow = getAllowance(k), oth = getOtherDed(k), act = getActualNet(k);
   const set = (id, v) => { const el = $(id); if (el && document.activeElement !== el) el.value = (v !== null && v !== undefined && v !== 0 && v !== '') ? v : ''; };
-  set('in-sss', m.sss); set('in-ph', m.ph); set('in-pi', m.pi); set('in-tax', m.tax); set('in-allow', allow); set('in-oth', oth);
+  set('in-sss', m.sss); set('in-ph', m.ph); set('in-pi', m.pi); set('in-tax', m.tax); set('in-retro', retro); set('in-allow', allow); set('in-oth', oth);
   const aEl = $('in-actual'); if (aEl && document.activeElement !== aEl) aEl.value = act !== null ? act : '';
 }
 function setDedMode(auto) {
@@ -1804,12 +1965,14 @@ function saveManual() {
 }
 function saveCutoffExtras() {
   const k = selKey || curPeriod().key, rec = ensureCutoffExtra(k);
-  const v = id => Math.max(0, parseFloat($(id).value) || 0);
+  const v = id => Math.max(0, parseFloat($(id) ? $(id).value : 0) || 0);
+  const retroChanged = Math.abs((+rec.retroPay || 0) - v('in-retro')) > 0.001;
   const allowChanged = Math.abs((+rec.allowance || 0) - v('in-allow')) > 0.001;
   const othChanged = Math.abs((+rec.otherDed || 0) - v('in-oth')) > 0.001;
+  rec.retroPay = v('in-retro');
   rec.allowance = v('in-allow');
   rec.otherDed = v('in-oth');
-  if ((allowChanged || othChanged) && rec.snapshot) delete rec.snapshot;
+  if ((retroChanged || allowChanged || othChanged) && rec.snapshot) delete rec.snapshot;
   const rawAct = $('in-actual') ? $('in-actual').value.trim() : '';
   rec.actualNet = rawAct === '' ? null : Math.max(0, parseFloat(rawAct) || 0);
   if (rec.actualNet !== null && !rec.snapshot) {
@@ -1832,10 +1995,10 @@ function clearActualPay() {
 }
 function fillFromEstimate() {
   const k = selKey || curPeriod().key, D = periodData(k); if (D.t.gross <= 0) return toast('Log shifts in this cutoff first');
-  const e = estimateStatutory(k, D.t.gross, D.t.dispBasic !== undefined ? D.t.dispBasic : D.t.basic); ensureCutoffExtra(k).manual = { sss: e.sss, ph: e.ph, pi: e.pi, tax: e.tax };
+  const e = estimateStatutory(k, r2(D.t.gross + (D.retro || 0)), D.t.dispBasic !== undefined ? D.t.dispBasic : D.t.basic); ensureCutoffExtra(k).manual = { sss: e.sss, ph: e.ph, pi: e.pi, tax: e.tax };
   persistSettings(); syncDedUI(); render(); toast('Filled from estimate');
 }
-function setStatOpt() { settings.deductMode = $('stat-mode').value; settings.mwe = $('stat-mwe').checked; if ($('stat-min')) settings.statMinGross = Math.max(0, parseFloat($('stat-min').value) || 0); persistSettingsDebounced(); render(); }
+function setStatOpt() { settings.deductMode = $('stat-mode').value; settings.mwe = $('stat-mwe').checked; if ($('stat-min')) settings.statMinGross = Math.max(0, parseFloat($('stat-min').value) || 0); persistSettingsDebounced(); syncDedUI(); updateSettingsSummaries(); render(); }
 
 /* ================= shift sheet ================= */
 function populateTimes() {
@@ -1866,14 +2029,46 @@ function resetShiftRate() {
   $('m-rate-box').classList.add('hidden');
   updatePreview();
 }
+function setExactTimeMode(on) {
+  ui.exactTime = !!on;
+  if ($('m-time-sel')) $('m-time-sel').classList.toggle('hidden', ui.exactTime);
+  if ($('m-time-exact')) $('m-time-exact').classList.toggle('hidden', !ui.exactTime);
+  if ($('m-tmode-btn')) setText($('m-tmode-btn'), ui.exactTime ? '30m list' : 'Exact min');
+}
+function syncExactFromSel() {
+  if ($('m-start-ex') && $('m-start')) $('m-start-ex').value = $('m-start').value;
+  if ($('m-end-ex') && $('m-end')) $('m-end-ex').value = $('m-end').value;
+}
+function toggleExactTimeMode() {
+  if (!ui.exactTime) {
+    syncExactFromSel();
+    setExactTimeMode(true);
+  } else {
+    const s = ($('m-start-ex') && $('m-start-ex').value) || '16:00';
+    const e = ($('m-end-ex') && $('m-end-ex').value) || '22:00';
+    ensureTimeOpt($('m-start'), s); ensureTimeOpt($('m-end'), e);
+    setExactTimeMode(false);
+  }
+  updatePreview();
+}
+function modalTimes() {
+  if (ui.exactTime) {
+    return {
+      start: ($('m-start-ex') && $('m-start-ex').value) || ($('m-start') && $('m-start').value) || '16:00',
+      end: ($('m-end-ex') && $('m-end-ex').value) || ($('m-end') && $('m-end').value) || '22:00'
+    };
+  }
+  return { start: $('m-start').value, end: $('m-end').value };
+}
 function readModal() {
-  const date = $('m-date').value || today(), start = $('m-start').value, end = $('m-end').value, mult = parseFloat($('m-mult').value) || 1;
+  const date = $('m-date').value || today(), { start, end } = modalTimes(), mult = parseFloat($('m-mult').value) || 1;
+  const lateMin = Math.max(0, Math.min(240, parseInt($('m-late') ? $('m-late').value : 0, 10) || 0));
   const rawRate = $('m-rate') ? parseFloat($('m-rate').value) : NaN;
   const fallbackRate = editingId !== null ? (shifts.find(s => s.id === editingId) || {}).hourlyRate || settings.hourlyRate : settings.hourlyRate;
   const rate = (isFinite(rawRate) && rawRate > 0) ? r2(rawRate) : fallbackRate;
   const nm = settings.midnightHolidaySplit !== false ? nextDayMultFor(date) : null;
-  const r = calcPay({ start, end, mult, rate, brk: modalBrk, prior: priorHours(date, tmin(start), editingId), nextMult: nm });
-  return { date, start, end, mult, rate, brk: modalBrk, r };
+  const r = calcPay({ start, end, mult, rate, brk: modalBrk, lateMin, prior: priorHours(date, tmin(start), editingId), nextMult: nm });
+  return { date, start, end, mult, rate, brk: modalBrk, lateMin, r };
 }
 function setLogKind(k) {
   modalKind = k;
@@ -1893,12 +2088,15 @@ function setShiftStatus(st) { modalStatus = st; $$('#m-status button').forEach(b
 function setGigStatus(st) { modalGigStatus = st; $$('#g-status button').forEach(b => b.classList.toggle('on', b.dataset.gs === st)); if ($('g-due-wrap')) $('g-due-wrap').classList.toggle('hidden', st !== 'pending'); }
 function updatePreview() {
   const v = readModal();
-  $('m-next').classList.toggle('hidden', !(tmin(v.end) < tmin(v.start)));
+  const nextDay = tmin(v.end) < tmin(v.start);
+  $('m-next').classList.toggle('hidden', !nextDay);
+  if ($('m-next-ex')) $('m-next-ex').classList.toggle('hidden', !nextDay);
   setText($('m-gross-lbl'), modalStatus === 'cancelled' ? 'Cancelled shift' : (modalStatus === 'scheduled' ? 'Projected gross' : 'Gross pay'));
   setText($('m-gross'), modalStatus === 'cancelled' ? '₱0.00' : (v.r ? peso(v.r.gross) : '₱0.00'));
   if ($('m-rate-btn')) setText($('m-rate-btn'), `${peso(v.rate)}/hr`);
   const spTxt = (v.r && v.r.splitApplied) ? ` · 12AM split ${v.mult}×→${v.r.nextMult}×` : '';
-  setText($('shift-hint'), modalStatus === 'cancelled' ? 'Excluded from pay & hours (kept in log history)' : (v.r ? `${fh(v.r.reg)} reg · ${fh(v.r.nd)} ND · ${fh(v.r.ot)} OT${spTxt}` : 'End time must differ from start time'));
+  const ltTxt = v.lateMin > 0 ? ` · −${v.lateMin}m late` : '';
+  setText($('shift-hint'), modalStatus === 'cancelled' ? 'Excluded from pay & hours (kept in log history)' : (v.r ? `${fh(v.r.reg)} reg · ${fh(v.r.nd)} ND · ${fh(v.r.ot)} OT${ltTxt}${spTxt}` : 'End time must differ from start time'));
   const P = periodOf(v.date); setText($('m-cut'), `${P.badge}\n${P.label}`); $('m-cut').style.whiteSpace = 'pre-line';
 }
 function onDateChange(keepMult) {
@@ -1920,12 +2118,26 @@ function openShift(id = null) {
   $('m-rate-box').classList.add('hidden');
   populateShiftJobSelect(s ? s.jobId : (ui.jobF !== 'all' ? ui.jobF : settings.activeJobId));
   if (s) {
-    $('m-date').value = s.date; ensureTimeOpt($('m-start'), s.startTime || '16:00'); ensureTimeOpt($('m-end'), s.endTime || '22:00');
+    const stT = s.startTime || '16:00', enT = s.endTime || '22:00';
+    const isExact = (tmin(stT) % 30 !== 0) || (tmin(enT) % 30 !== 0);
+    $('m-date').value = s.date;
+    if ($('m-start-ex')) $('m-start-ex').value = stT;
+    if ($('m-end-ex')) $('m-end-ex').value = enT;
+    if (!isExact) { ensureTimeOpt($('m-start'), stT); ensureTimeOpt($('m-end'), enT); }
+    setExactTimeMode(isExact);
+    if ($('m-late')) $('m-late').value = s.lateMin > 0 ? s.lateMin : '';
     $('m-rate').value = s.hourlyRate || settings.hourlyRate;
     $('m-mult').value = s.multiplier.toFixed(2); if (!$('m-mult').value) $('m-mult').value = '1.00'; $('m-note').value = s.note || ''; modalBrk = s.breakMin || 0; modalStatus = shiftStatusOf(s); onDateChange(true);
   } else {
-    const L = settings.last;
-    $('m-date').value = P.key === cur.key ? today() : P.endStr; ensureTimeOpt($('m-start'), L.start || '16:00'); ensureTimeOpt($('m-end'), L.end || '22:00'); $('m-rate').value = settings.hourlyRate; $('m-note').value = ''; modalBrk = L.brk || 0; onDateChange(false);
+    const L = settings.last, stT = L.start || '16:00', enT = L.end || '22:00';
+    const isExact = (tmin(stT) % 30 !== 0) || (tmin(enT) % 30 !== 0);
+    $('m-date').value = P.key === cur.key ? today() : P.endStr;
+    if ($('m-start-ex')) $('m-start-ex').value = stT;
+    if ($('m-end-ex')) $('m-end-ex').value = enT;
+    if (!isExact) { ensureTimeOpt($('m-start'), stT); ensureTimeOpt($('m-end'), enT); }
+    setExactTimeMode(isExact);
+    if ($('m-late')) $('m-late').value = '';
+    $('m-rate').value = settings.hourlyRate; $('m-note').value = ''; modalBrk = L.brk || 0; onDateChange(false);
   }
   setLogKind('shift'); setShiftStatus(modalStatus); renderPresets(); renderStationChips(); setBreak(modalBrk); openSheet('shift-sheet');
 }
@@ -2085,8 +2297,8 @@ function renderStationChips() {
   syncStationHighlight();
 }
 function syncStationHighlight() { const v = ($('m-note').value || '').trim().toLowerCase(); $$('#m-stations .schip').forEach(b => b.classList.toggle('on', b.dataset.st === v)); }
-function preset(a, b, label, brk, forceLabel) { $('m-start').value = a; $('m-end').value = b; if (forceLabel || !$('m-note').value) $('m-note').value = label || ''; syncStationHighlight(); setBreak(brk || 0); }
-function extendEnd(h) { const e = $('m-end'); const n = (tmin(e.value) + h * 60) % 1440; e.value = `${p2(Math.floor(n / 60))}:${p2(n % 60)}`; updatePreview(); toast(`End time +${h}h`); }
+function preset(a, b, label, brk, forceLabel) { if ($('m-start-ex')) $('m-start-ex').value = a; if ($('m-end-ex')) $('m-end-ex').value = b; ensureTimeOpt($('m-start'), a); ensureTimeOpt($('m-end'), b); if (forceLabel || !$('m-note').value) $('m-note').value = label || ''; syncStationHighlight(); setBreak(brk || 0); }
+function extendEnd(h) { const curEnd = modalTimes().end; const n = (tmin(curEnd) + h * 60) % 1440; const nv = `${p2(Math.floor(n / 60))}:${p2(n % 60)}`; if ($('m-end-ex')) $('m-end-ex').value = nv; if (!ui.exactTime) ensureTimeOpt($('m-end'), nv); updatePreview(); toast(`End time +${h}h`); }
 function intervalOf(date, start, end) {
   const base = dayNum(date) * 1440, a0 = base + tmin(start);
   let a1 = base + tmin(end);
@@ -2166,10 +2378,10 @@ function commitSaveShift(v, note) {
   if (editingId !== null) {
     const s = shifts.find(x => x.id === editingId);
     const jobId = ($('m-job') && $('m-job').value) || s.jobId || settings.activeJobId || 'job_main';
-    if (s) { old = s.date; Object.assign(s, { date: v.date, startTime: v.start, endTime: v.end, note, hourlyRate: v.rate, multiplier: v.mult, breakMin: v.brk, status: modalStatus, jobId }); }
+    if (s) { old = s.date; Object.assign(s, { date: v.date, startTime: v.start, endTime: v.end, note, hourlyRate: v.rate, multiplier: v.mult, breakMin: v.brk, lateMin: v.lateMin || 0, status: modalStatus, jobId }); }
   } else {
     const jobId = ($('m-job') && $('m-job').value) || (ui.jobF !== 'all' ? ui.jobF : settings.activeJobId) || 'job_main';
-    shifts.push({ id: nextId(), date: v.date, startTime: v.start, endTime: v.end, note, hourlyRate: v.rate, reg: 0, nd: 0, ot: 0, multiplier: v.mult, gross: 0, breakMin: v.brk, status: modalStatus, jobId });
+    shifts.push({ id: nextId(), date: v.date, startTime: v.start, endTime: v.end, note, hourlyRate: v.rate, reg: 0, nd: 0, ot: 0, multiplier: v.mult, gross: 0, breakMin: v.brk, lateMin: v.lateMin || 0, status: modalStatus, jobId });
   }
   recalcDay(v.date); if (old && old !== v.date) recalcDay(old);
   const P = periodOf(v.date);
@@ -2578,7 +2790,8 @@ function parseScheduleText(raw) {
       const l = out[out.length - 1];
       if (l && brk > 0 && !l.brk) {
         l.brk = brk;
-        const rr = calcPay({ start: l.start, end: l.end, mult: l.mult, rate: settings.hourlyRate, brk, prior: 0 });
+        const nm = settings.midnightHolidaySplit !== false ? nextDayMultFor(l.date) : null;
+        const rr = calcPay({ start: l.start, end: l.end, mult: l.mult, rate: settings.hourlyRate, brk, prior: 0, nextMult: nm });
         if (rr) l.gross = rr.gross;
       }
       const cn = cleanNoteText(line);
@@ -2730,7 +2943,7 @@ function syncSettingsUI() {
   if ($('set-midsplit')) $('set-midsplit').checked = settings.midnightHolidaySplit !== false;
   if ($('set-holexcl')) $('set-holexcl').checked = settings.holidayExclBasic !== false;
   if ($('set-fx')) $('set-fx').checked = settings.celebrationFx !== false;
-  syncJobUI(); syncLottieSettingsUI();
+  syncJobUI(); syncLottieSettingsUI(); syncSettingsBudgetUI(); updateSettingsSummaries();
   if ($('set-nd-rate')) $('set-nd-rate').value = String(+(settings.ndRate ?? 0.10));
   if ($('set-ot-hrs')) $('set-ot-hrs').value = String(+(settings.otThreshold ?? 8));
   updateDailyHint();
@@ -3358,6 +3571,7 @@ function openBackup(mode) {
   ta.classList.remove('hidden');
   ta.value = csv ? csvText() : (ex ? backupJSON() : ''); ta.readOnly = ex; ta.placeholder = ex ? '' : 'Paste your .json or .spbackup text here…';
   $('bk-export').classList.toggle('hidden', !ex); $('bk-restore').classList.toggle('hidden', ex);
+  if ($('bk-autobk-btn')) $('bk-autobk-btn').classList.toggle('hidden', ex || !hasNativeAutoBk());
   $('bk-note').textContent = csv ? 'Copy it into a spreadsheet, or tap Save / share to send the .csv file.' : ex ? 'Turn on Encrypt to save a passphrase-protected .spbackup file before sharing to Drive or Messenger.' : 'Choose a .json or .spbackup file, or paste the backup text above.';
   openSheet('backup-sheet');
 }
@@ -3429,6 +3643,9 @@ function sanitizeRestoredSettings(raw) {
   if (typeof s.holidayExclBasic === 'boolean') out.holidayExclBasic = s.holidayExclBasic;
   if (typeof s.celebrationFx === 'boolean') out.celebrationFx = s.celebrationFx;
   if (['pulse_check', 'gold_star', 'custom'].includes(s.lottiePreset)) out.lottiePreset = s.lottiePreset;
+  if (s.customLottie && typeof s.customLottie === 'object' && Array.isArray(s.customLottie.layers) && JSON.stringify(s.customLottie).length <= 262144) { out.customLottie = s.customLottie; out.customLottieName = String(s.customLottieName || 'Custom Lottie').slice(0, 36); }
+  out.t13Ytd = {};
+  if (s.t13Ytd && typeof s.t13Ytd === 'object' && !Array.isArray(s.t13Ytd)) { Object.keys(s.t13Ytd).forEach(y => { if (!/^\d{4}$/.test(y)) return; const r = s.t13Ytd[y]; if (r && typeof r === 'object') out.t13Ytd[y] = { amount: r2(num(r.amount, 0, 1e8, 0)), asOf: /^\d{4}-\d{2}-\d{2}$/.test(r.asOf || '') ? r.asOf : '' }; }); }
   out.cutoffData = {};
   if (s.cutoffData && typeof s.cutoffData === 'object' && !Array.isArray(s.cutoffData)) {
     const BAD_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
@@ -3437,6 +3654,7 @@ function sanitizeRestoredSettings(raw) {
       const rec = s.cutoffData[k];
       if (!rec || typeof rec !== 'object' || Array.isArray(rec)) return;
       const clean = {};
+      if (rec.retroPay !== undefined) clean.retroPay = r2(num(rec.retroPay, 0, 1e7, 0));
       if (rec.allowance !== undefined) clean.allowance = r2(num(rec.allowance, 0, 1e7, 0));
       if (rec.otherDed !== undefined) clean.otherDed = r2(num(rec.otherDed, 0, 1e7, 0));
       if (rec.actualNet !== undefined && rec.actualNet !== null && rec.actualNet !== '') clean.actualNet = r2(num(rec.actualNet, 0, 1e7, 0));
@@ -3447,7 +3665,8 @@ function sanitizeRestoredSettings(raw) {
         clean.snapshot = {
           lockedAt: Math.round(num(rec.snapshot.lockedAt, 0, 1e15, Date.now())),
           auto: !!rec.snapshot.auto,
-          t: { gross: r2(num(rec.snapshot.t.gross, 0, 1e7, 0)), basic: r2(num(rec.snapshot.t.basic, 0, 1e7, 0)), nd: r2(num(rec.snapshot.t.nd, 0, 1e7, 0)), otp: r2(num(rec.snapshot.t.otp, 0, 1e7, 0)), reg: r2(num(rec.snapshot.t.reg, 0, 1000, 0)), ndH: r2(num(rec.snapshot.t.ndH, 0, 1000, 0)), otH: r2(num(rec.snapshot.t.otH, 0, 1000, 0)), hrs: r2(num(rec.snapshot.t.hrs, 0, 1000, 0)), n: Math.round(num(rec.snapshot.t.n, 0, 500, 0)) },
+          t: { gross: r2(num(rec.snapshot.t.gross, 0, 1e7, 0)), basic: r2(num(rec.snapshot.t.basic, 0, 1e7, 0)), regBasic: r2(num(rec.snapshot.t.regBasic !== undefined ? rec.snapshot.t.regBasic : rec.snapshot.t.basic, 0, 1e7, 0)), dispBasic: r2(num(rec.snapshot.t.dispBasic !== undefined ? rec.snapshot.t.dispBasic : rec.snapshot.t.basic, 0, 1e7, 0)), nd: r2(num(rec.snapshot.t.nd, 0, 1e7, 0)), otp: r2(num(rec.snapshot.t.otp, 0, 1e7, 0)), reg: r2(num(rec.snapshot.t.reg, 0, 1000, 0)), ndH: r2(num(rec.snapshot.t.ndH, 0, 1000, 0)), otH: r2(num(rec.snapshot.t.otH, 0, 1000, 0)), hrs: r2(num(rec.snapshot.t.hrs, 0, 1000, 0)), n: Math.round(num(rec.snapshot.t.n, 0, 500, 0)) },
+          retro: r2(num(rec.snapshot.retro, 0, 1e7, 0)),
           allow: r2(num(rec.snapshot.allow, 0, 1e7, 0)),
           grossAll: r2(num(rec.snapshot.grossAll, 0, 1e7, 0)),
           d: { sss: r2(num(rec.snapshot.d.sss, 0, 1e6, 0)), ph: r2(num(rec.snapshot.d.ph, 0, 1e6, 0)), pi: r2(num(rec.snapshot.d.pi, 0, 1e6, 0)), tax: r2(num(rec.snapshot.d.tax, 0, 1e6, 0)), oth: r2(num(rec.snapshot.d.oth, 0, 1e6, 0)), total: r2(num(rec.snapshot.d.total, 0, 1e7, 0)), capped: !!rec.snapshot.d.capped },
@@ -3531,6 +3750,7 @@ function syncBackupStatus() {
 function payslipText() {
   const P = periodFromKey(selKey), D = periodData(selKey);
   const lines = [`SweldoPulse payslip — ${P.label}`, `${D.t.n} shift${D.t.n === 1 ? '' : 's'} · ${fh(D.t.hrs)}`];
+  if (D.retro > 0) lines.push(`Retro pay: +${peso(D.retro)}`);
   if (D.allow > 0) lines.push(`Allowances: +${peso(D.allow)}`);
   lines.push(`Gross: ${peso(D.grossAll)}`, `SSS: -${peso(D.d.sss)}`, `PhilHealth: -${peso(D.d.ph)}`, `Pag-IBIG: -${peso(D.d.pi)}`, `Tax: -${peso(D.d.tax)}`, `Other: -${peso(D.d.oth)}`, `Total deductions: -${peso(D.d.total)}`, `Net take-home: ${peso(D.net)}`);
   if (D.actual !== null) { const diff = r2(D.actual - D.net); lines.push(`Actual received: ${peso(D.actual)} (${Math.abs(diff) < 0.01 ? 'Matched' : (diff < 0 ? '-' + peso(Math.abs(diff)) + ' short' : '+' + peso(diff) + ' over')})`); }
@@ -3563,6 +3783,7 @@ async function viewPayslip() {
   try { await document.fonts.load('700 40px Inter'); await document.fonts.load('500 40px Inter'); } catch (e) {}
   const P = periodFromKey(selKey), D = periodData(selKey), t = D.t, d = D.d, W = 1080, K = exportPalette();
   const rows = [['Basic regular pay', t.dispBasic !== undefined ? t.dispBasic : t.basic], ['Night differential', t.nd], ['Overtime & holiday', t.otp]];
+  if (D.retro > 0) rows.push(['Retro pay / backpay', D.retro]);
   if (D.allow > 0) rows.push(['Allowances & add-ons', D.allow]);
   rows.push(['Gross earnings', D.grossAll, 1], ['SSS', -d.sss], ['PhilHealth', -d.ph], ['Pag-IBIG', -d.pi], ['Withholding tax', -d.tax], ['Other / cash advance', -d.oth], ['Total deductions', -d.total, 1]);
   if (D.actual !== null) rows.push(['Actual pay received', D.actual, 1]);
@@ -3881,7 +4102,9 @@ document.addEventListener('keydown', e => {
 function lockSetAuto(v) { const c = lockCfg(); if (c) { c.auto = +v; localStorage.setItem(LOCK_KEY, JSON.stringify(c)); } }
 async function lockForgot() {
   if (!await askConfirm({ title: 'Reset PIN?', body: 'Resetting the PIN <b>erases all shifts and settings</b> on this device — your PIN is what guards your data. You can restore from a backup afterwards.', ok: 'Erase & reset' })) return;
-  [SHIFTS_KEY, SETTINGS_KEY, GIGS_KEY, EXP_KEY, DEBTS_KEY, LOCK_KEY, 'sp_lock_until', 'sp_lock_mono', 'sp_pin_fails', TOUR_KEY].forEach(k => localStorage.removeItem(k)); location.reload();
+  [SHIFTS_KEY, SETTINGS_KEY, GIGS_KEY, EXP_KEY, DEBTS_KEY, LOCK_KEY, 'sp_lock_until', 'sp_lock_mono', 'sp_pin_fails', TOUR_KEY].forEach(k => localStorage.removeItem(k));
+  await idbClearAll();
+  location.reload();
 }
 let _pendingSlAuth = null;
 function tryFingerprint() { if (!window.AndroidBridge || !lockVisible()) return; fpPurpose = 'unlock'; setText($('lock-sub'), 'Touch the fingerprint sensor'); AndroidBridge.fpAuth(); }
@@ -3975,6 +4198,7 @@ function renderSecurity() {
     try { if (typeof AndroidBridge.setWidgetPinLocked === 'function') AndroidBridge.setWidgetPinLocked(!!(c && settings.maskWidgetWhenLocked !== false)); } catch (e) {}
   }
   syncBackupStatus();
+  updateSettingsSummaries();
 }
 function toggleWidgetLockMask() {
   settings.maskWidgetWhenLocked = $('lock-widget-mask') ? $('lock-widget-mask').checked : true;
@@ -3999,19 +4223,19 @@ function initBrand() {
   setTimeout(dismissSplash, matchMedia('(prefers-reduced-motion: reduce)').matches ? 500 : 1300);
 }
 const RELEASE_NOTES = {
-  version: '2.9.0',
-  sub: 'Real-Payslip PH Crew Calibration, Android 16 (API 36), IndexedDB, Job Filters & After Effects Motion',
+  version: '2.9.1',
+  sub: 'Unified Settings Hub, Upgraded Payslip, Smart 13th-Month YTD, Exact-Minute Biometrics & 10 Bug Fixes',
   items: [
-    ['Exact Payroll', 'ok', 'Calibrated against real PH crew payslips: 1st-cutoff SSS uses actual cutoff gross, 2nd cutoff computes exact SSS bracket differential & Pag-IBIG 1%→2% true-up, and Basic Pay excludes holiday hours when Crew mode is on.'],
-    ['Android 16', 'ok', 'Upgraded build pipeline to Android 16 (API 36) with native Edge-to-Edge WindowInsets, Predictive Back gestures, and modern BiometricPrompt authentication.'],
-    ['Jobs & IDB', '', 'Added Shift-to-Job tagging with per-workplace filter pills across Home, Shifts, Payslip & Insights, plus an automatic IndexedDB storage mirror to eliminate 5 MB limits.'],
-    ['Motion & Lottie', '', 'Added After Effects-style launch glow, metallic card sheen, tap ripples, milestone celebration bursts, and a built-in Lottie (.json) vector animation player with custom file loading in Settings.']
+    ['Clean Settings', 'ok', 'All settings (Payroll, Statutory Rules, Budget Split, Alerts, Appearance, Motion FX, Security & Backup) are now unified in one clean collapsible hub with category tabs, and Restore auto-backup moved safely into Restore.'],
+    ['Better Payslip', 'ok', 'Added Take-Home Ratio bar, Effective Hourly Rate, Retro Pay (counted in Gross/SSS, excluded from Pag-IBIG), 1st-cutoff pairing audit with 1-tap inspect, and 1-tap Bulk Cutoff Rate Override.'],
+    ['Smart 13th-Mo', '', 'Upgraded 13th-Month Calculator with Logged YTD auto-pace, Payslip YTD Basic override (auto-adds shifts after your payslip date), flexible Planner, and BIR ₱90,000 tax-exempt check.'],
+    ['Exact & Patched', '', 'Added Exact-Minute time picker + Late/Undertime (min) deduction for biometric slips, 2026–2029 PH holidays, Dec 2026/2027 NWPC regional wage presets, and 10 stability fixes across widgets, snapshots & IndexedDB.']
   ]
 };
 
 const isDesktopLayout = () => window.innerWidth >= 1024;
 const TOUR = [
-  { view: 'home', t: 'Welcome to SweldoPulse 2.9.0', b: 'Calibrated to real PH payslips with Android 16 support, IndexedDB storage, per-job filters, and After Effects / Lottie motion. Here is a quick tour.' },
+  { view: 'home', t: 'Welcome to SweldoPulse 2.9.1', b: 'Calibrated to real PH payslips with Android 16 support, IndexedDB storage, per-job filters, and After Effects / Lottie motion. Here is a quick tour.' },
   { view: 'settings', sel: '#set-payroll-card', t: '1 · Work profile & PH wage rules', b: 'Pick your work situation (Working Student, Full-Time, BPO, Weekly, or Freelance), choose your 2026 DOLE regional wage or custom rate, and tune Pre-Holiday 1.3×, Night Diff, and OT rules.' },
   { view: 'home', sel: () => isDesktopLayout() ? '#sb-add-btn' : '.fab', t: '2 · Log shifts, side gigs & overlap guard', b: 'Tap + to log hourly shifts or timed side gigs. Overlapping hours are caught automatically so duplicate duties never inflate your pay.' },
   { view: 'home', sel: '#hero', t: '3 · Sibling Payroll & Side Gigs accounts', b: 'Switch between Payroll and Side Gigs via the top account tabs or swipe (side-by-side on PC/tablet). Drag or hover over either sparkline to inspect daily running earnings.' },
@@ -4031,7 +4255,7 @@ async function showTour(i) {
   const q = typeof s.sel === 'function' ? s.sel() : s.sel;
   const el = q ? document.querySelector(q) : null; let r = null;
   spot.style.opacity = 0; await sleep(70);
-  if (el) { el.scrollIntoView({ block: 'center', behavior: 'auto' }); await sleep(60); r = el.getBoundingClientRect(); if (r.width > 0 && r.height > 0) { const pad = 6; Object.assign(spot.style, { left: Math.max(4, r.left - pad) + 'px', top: Math.max(4, r.top - pad) + 'px', width: Math.min(innerWidth - 8, r.width + pad * 2) + 'px', height: r.height + pad * 2 + 'px' }); } else { r = null; } }
+  if (el) { const det = el.closest && el.closest('details'); if (det) det.open = true; el.scrollIntoView({ block: 'center', behavior: 'auto' }); await sleep(60); r = el.getBoundingClientRect(); if (r.width > 0 && r.height > 0) { const pad = 6; Object.assign(spot.style, { left: Math.max(4, r.left - pad) + 'px', top: Math.max(4, r.top - pad) + 'px', width: Math.min(innerWidth - 8, r.width + pad * 2) + 'px', height: r.height + pad * 2 + 'px' }); } else { r = null; } }
   if (!r) Object.assign(spot.style, { left: innerWidth / 2 + 'px', top: innerHeight / 2 + 'px', width: '0px', height: '0px' });
   $('tour-title').textContent = s.t; $('tour-body').textContent = s.b;
   $('tour-dots').innerHTML = TOUR.map((_, k) => `<span class="tour-dot${k === i ? ' on' : ''}"></span>`).join('');
@@ -4094,8 +4318,9 @@ function timerClockOut() {
   settings.activeTimer = null; persistSettings(); stopTimerTicker(); renderTimer();
   openShift();
   $('m-date').value = ds;
-  ensureTimeOpt($('m-start'), startHHMM);
-  ensureTimeOpt($('m-end'), endHHMM);
+  if ($('m-start-ex')) $('m-start-ex').value = startHHMM;
+  if ($('m-end-ex')) $('m-end-ex').value = endHHMM;
+  setExactTimeMode(true);
   if (tm.rate > 0) $('m-rate').value = tm.rate;
   onDateChange(false);
   setShiftStatus('worked');
@@ -4385,6 +4610,7 @@ function printStatement(kind) {
       `<tr><td>Basic regular pay</td><td>${peso(t.dispBasic !== undefined ? t.dispBasic : t.basic)}</td></tr>` +
       `<tr><td>Night differential</td><td>+${peso(t.nd)}</td></tr>` +
       `<tr><td>Overtime &amp; holiday premium</td><td>+${peso(t.otp)}</td></tr>` +
+      (D.retro > 0 ? `<tr><td>Retro pay / backpay</td><td>+${peso(D.retro)}</td></tr>` : '') +
       (D.allow > 0 ? `<tr><td>Allowances &amp; add-ons</td><td>+${peso(D.allow)}</td></tr>` : '') +
       `<tr class="pr-tot"><td>Gross earnings</td><td>${peso(D.grossAll)}</td></tr>` +
       `<tr><td>SSS</td><td>−${peso(d.sss)}</td></tr>` +
@@ -4742,6 +4968,117 @@ function spawnTapRipple(ev) {
   sp.style.top = ((ev.clientY || (r.top + r.height / 2)) - r.top - sz / 2) + 'px';
   host.appendChild(sp);
   setTimeout(() => sp.remove(), 500);
+}
+
+/* ================= v2.9.1 Unified Settings Hub, Bulk Rate & IDB Clear ================= */
+function idbClearAll() {
+  return openIDB().then(db => new Promise(res => {
+    if (!db) return res();
+    try {
+      const tx = db.transaction('kv', 'readwrite');
+      tx.objectStore('kv').clear();
+      tx.oncomplete = () => res();
+      tx.onerror = () => res();
+    } catch (e) { res(); }
+  }));
+}
+function filterSettingsCat(cat) {
+  ui.setCat = cat || 'all';
+  $$('#set-tabs .fchip').forEach(b => b.classList.toggle('on', b.dataset.sc === ui.setCat));
+  $$('details.set-group').forEach(g => {
+    const match = ui.setCat === 'all' || g.dataset.scat === ui.setCat;
+    g.classList.toggle('hidden', !match);
+    if (ui.setCat !== 'all' && match) g.open = true;
+  });
+}
+function openSettingsGroup(cat) {
+  go('settings');
+  filterSettingsCat('all');
+  const map = { payroll: 'sg-payroll', budget: 'sg-budget', appearance: 'sg-appearance', security: 'sg-security', data: 'sg-data', updates: 'sg-updates' };
+  const target = $(map[cat] || 'sg-payroll');
+  if (target) {
+    target.open = true;
+    setTimeout(() => target.scrollIntoView({ block: 'start', behavior: 'smooth' }), 180);
+  }
+}
+function updateSettingsSummaries() {
+  const job = (typeof getActiveJob === 'function') ? getActiveJob() : { name: 'Main job' };
+  const schMap = { semi: '1–15 / 16–end', semi25: '11–25 / 26–10', weekly: 'Weekly', monthly: 'Monthly' };
+  const profLbl = (WORK_PROFILES[settings.workProfile] && WORK_PROFILES[settings.workProfile].label.split(' ')[0]) || 'Custom';
+  setText($('set-hero-title'), `${job ? job.name : 'Main job'} · ${peso(settings.hourlyRate)}/hr`);
+  setText($('set-hero-sub'), `${schMap[settings.schedule] || 'Semi-monthly'} · ${profLbl} · ${settings.mwe ? 'MWE' : 'TRAIN'}`);
+  setText($('sg-payroll-sum'), `${peso(settings.hourlyRate)}/hr · ${schMap[settings.schedule] || 'Semi'} · ${settings.autoDeduct ? (settings.deductMode === 'first' ? '1st-cutoff stat' : settings.deductMode) : 'Manual ded.'}`);
+  const alertsOn = (settings.notifEnabled ? 1 : 0) + (settings.dueNotifEnabled !== false ? 1 : 0) + (settings.planNudgeEnabled !== false ? 1 : 0);
+  setText($('sg-budget-sum'), `${settings.budgetNeeds}/${settings.budgetWants}/${settings.budgetSavings} split · ${alertsOn} alert${alertsOn === 1 ? '' : 's'} on`);
+  const cap = s => s ? s[0].toUpperCase() + s.slice(1) : '';
+  setText($('sg-app-sum'), `${cap(settings.themeMode || 'system')} · ${cap(settings.cardStyle || 'surface')} · ${cap(settings.accentTheme || 'indigo')}${settings.celebrationFx !== false ? ' · FX on' : ''}`);
+  const c = lockCfg();
+  setText($('sg-sec-sum'), c ? `PIN on${c.fp ? ' · Biometrics' : ''}${settings.allowScreenshots ? ' · Screenshots on' : ''}` : 'PIN lock off');
+}
+function onSetStatutoryChange() {
+  if ($('set-autoded')) settings.autoDeduct = $('set-autoded').checked;
+  if ($('set-stat-mode')) settings.deductMode = $('set-stat-mode').value;
+  if ($('set-stat-min')) settings.statMinGross = Math.max(0, parseFloat($('set-stat-min').value) || 0);
+  if ($('set-stat-mwe')) settings.mwe = $('set-stat-mwe').checked;
+  persistSettingsDebounced();
+  syncDedUI();
+  updateSettingsSummaries();
+  render();
+}
+function syncSettingsBudgetUI() {
+  if ($('sb-n') && document.activeElement !== $('sb-n')) $('sb-n').value = settings.budgetNeeds;
+  if ($('sb-w') && document.activeElement !== $('sb-w')) $('sb-w').value = settings.budgetWants;
+  if ($('sb-s') && document.activeElement !== $('sb-s')) $('sb-s').value = settings.budgetSavings;
+  settingsBudgetInput();
+}
+function settingsBudgetInput() {
+  if (!$('sb-n')) return;
+  const [a, b, c] = ['sb-n', 'sb-w', 'sb-s'].map(id => Math.max(0, parseFloat($(id).value) || 0));
+  const t = Math.round((a + b + c) * 10) / 10, ok = Math.abs(t - 100) < 0.01;
+  const el = $('sb-total');
+  if (el) { setText(el, ok ? '100% ✓' : `${t}% — must be 100`); el.className = 'chip num ' + (ok ? 'ok' : 'bad'); }
+  if ($('sb-save')) $('sb-save').disabled = !ok;
+}
+function setBudgetPresetFromSettings(a, b, c) {
+  if ($('sb-n')) $('sb-n').value = a;
+  if ($('sb-w')) $('sb-w').value = b;
+  if ($('sb-s')) $('sb-s').value = c;
+  settingsBudgetInput();
+}
+function saveBudgetFromSettings() {
+  const [a, b, c] = ['sb-n', 'sb-w', 'sb-s'].map(id => Math.max(0, parseFloat($(id).value) || 0));
+  if (Math.abs(a + b + c - 100) >= 0.01) return;
+  settings.budgetNeeds = a; settings.budgetWants = b; settings.budgetSavings = c;
+  if ($('bi-n')) $('bi-n').value = a; if ($('bi-w')) $('bi-w').value = b; if ($('bi-s')) $('bi-s').value = c;
+  budgetInput(); persistSettings(); updateSettingsSummaries(); render();
+  toast(`Budget split saved (${a}/${b}/${c})`);
+}
+function openBulkRateSheet() {
+  const k = selKey || curPeriod().key, P = periodFromKey(k), list = shiftsIn(k);
+  if (!list.length) return toast('No shifts in this cutoff to update');
+  setText($('br-sub'), `${P.label} · ${list.length} shift${list.length === 1 ? '' : 's'}`);
+  if ($('br-rate')) $('br-rate').value = list[0].hourlyRate || settings.hourlyRate;
+  openSheet('bulkrate-sheet');
+  setTimeout(() => { if ($('br-rate')) $('br-rate').focus(); }, 160);
+}
+function applyBulkCutoffRate() {
+  const k = selKey || curPeriod().key, list = shiftsIn(k);
+  const newRate = r2(Math.max(0, parseFloat($('br-rate') ? $('br-rate').value : 0) || 0));
+  if (!(newRate > 0)) return toast('Enter a valid hourly rate');
+  if (!list.length) { closeSheet('bulkrate-sheet'); return toast('No shifts in this cutoff'); }
+  const prev = list.map(s => ({ id: s.id, rate: s.hourlyRate, date: s.date }));
+  const days = new Set();
+  list.forEach(s => { s.hourlyRate = newRate; days.add(s.date); });
+  days.forEach(recalcDay);
+  unlockCutoffSnapshot(k, true);
+  persistSettings(); persistShifts(); closeSheet('bulkrate-sheet'); render();
+  toast(`Updated ${list.length} shift${list.length === 1 ? '' : 's'} to ${peso(newRate)}/hr ✓`, {
+    label: 'Undo',
+    fn: () => {
+      prev.forEach(p => { const s = shifts.find(x => x.id === p.id); if (s) s.hourlyRate = p.rate; });
+      days.forEach(recalcDay); persistShifts(); render(); toast('Cutoff rate change undone');
+    }
+  });
 }
 
 /* ================= boot ================= */

@@ -211,7 +211,7 @@ public class SweldoWidgetProvider extends AppWidgetProvider {
             rv.setTextViewText(R.id.widget_meta, isSmall ? badge : meta);
             rv.setTextColor(R.id.widget_meta, accentTextColor);
 
-            int flags = PendingIntent.FLAG_UPDATE_CURRENT | 0x04000000;
+            int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
 
             if (!isSmall) {
                 rv.setTextViewText(R.id.widget_period, period);

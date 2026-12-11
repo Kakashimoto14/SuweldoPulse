@@ -1,7 +1,7 @@
 {
-  "version": "2.9.0",
+  "version": "2.9.1",
   "apkUrl": "https://github.com/Kakashimoto14/SuweldoPulse/releases/latest",
-  "apkName": "SweldoPulse-v2.9.0.apk",
+  "apkName": "SweldoPulse-v2.9.1.apk",
   "apkSize": "Latest Build",
-  "notes": "SweldoPulse 2.9.0: Exact PH Crew SSS 1st/2nd-cutoff true-up & Pag-IBIG regular-basic calibration, Android 16 (API 36) Edge-to-Edge + Predictive Back + BiometricPrompt, IndexedDB storage mirror, Shift-to-Job tagging & per-job filters, plus After Effects-style motion, celebration bursts, SVG checkmarks & Lottie JSON playback."
+  "notes": "SweldoPulse 2.9.1: Unified clean Settings hub with category filters, upgraded Payslip (Retro Pay, 1st-cutoff pairing audit, take-home bar, 1-tap bulk cutoff rate), Smart 13th-Month YTD calculator (payslip baseline + BIR \u20b190k check), exact-minute & late/undertime biometric shift logging, plus 10 stability & Android 16 fixes."
 }

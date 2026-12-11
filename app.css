@@ -638,3 +638,37 @@ html.card-obsidian .wallet::after,html.card-tinted .wallet::after{
 /* Lite Mode & Reduced Motion: disable heavy sheen & particles cleanly */
 html.lite .wallet::after,html.lite .sp-rip,html.lite #fx-canvas{display:none!important;animation:none!important}
 @media (prefers-reduced-motion:reduce){.wallet::after,.sp-rip,#fx-canvas{display:none!important;animation:none!important}}
+
+/* ---------- Unified Settings Hub (v2.9.1) ---------- */
+.set-hero{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 15px;border-radius:var(--r-lg);background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow)}
+.set-hero-t{font-size:15px;font-weight:700;letter-spacing:-.02em;line-height:1.2}
+.set-hero-s{font-size:11.5px;color:var(--t3);margin-top:3px;line-height:1.35}
+.set-tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 calc(var(--pad,14px) * -1);padding:0 var(--pad,14px)}
+.set-tabs::-webkit-scrollbar{display:none}
+.set-tabs .fchip{height:31px;padding:0 12px;font-size:12px;border-radius:10px}
+.set-stack{display:flex;flex-direction:column;gap:10px}
+details.set-group{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--shadow);overflow:hidden}
+details.set-group>summary{list-style:none;display:flex;align-items:center;gap:11px;padding:13px 14px;cursor:pointer;user-select:none;-webkit-user-select:none}
+details.set-group>summary::-webkit-details-marker{display:none}
+details.set-group>summary .sg-ic{width:34px;height:34px;border-radius:10px;background:var(--subtle);border:1px solid var(--line);color:var(--t1);display:flex;align-items:center;justify-content:center;flex:none}
+details.set-group[open]>summary .sg-ic{background:var(--accent-soft);border-color:var(--accent-soft-border);color:var(--accent-text)}
+details.set-group>summary .sg-chev{color:var(--t3);transition:transform .2s var(--ease);flex:none}
+details.set-group[open]>summary .sg-chev{transform:rotate(180deg)}
+details.set-group>.sg-body{padding:0 14px 14px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:12px}
+.set-subhead{font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--t3);margin-top:12px;margin-bottom:-4px}
+.set-subhead:first-child{margin-top:12px}
+
+/* ---------- Upgraded Payslip & Smart 13th-Month (v2.9.1) ---------- */
+.ps-ratio{display:flex;flex-direction:column;gap:6px;margin-bottom:12px;padding:10px 12px;border-radius:13px;background:var(--subtle);border:1px solid var(--line)}
+.ps-ratio-bar{display:flex;gap:2px;height:6px;border-radius:99px;overflow:hidden;background:var(--line)}
+.ps-ratio-bar .kept{background:var(--ok);border-radius:99px;transition:width .35s var(--ease)}
+.ps-ratio-bar .ded{background:var(--bad);border-radius:99px;transition:width .35s var(--ease)}
+.ps-audit{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 11px;border-radius:12px;background:var(--subtle);border:1px solid var(--line);margin-bottom:10px;font-size:11.5px;color:var(--t2);line-height:1.35}
+.ps-audit b{color:var(--t1)}
+.t13-hero{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 13px;border-radius:13px;background:var(--subtle);border:1px solid var(--line)}
+.t13-hero b{font-size:20px;font-weight:700;letter-spacing:-.025em;color:var(--ok)}
+.t13-stat{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.t13-box{padding:9px 11px;border-radius:11px;background:var(--subtle);border:1px solid var(--line)}
+.t13-box span{display:block;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--t3)}
+.t13-box b{display:block;font-size:14px;font-weight:700;margin-top:2px;color:var(--t1)}
+.time-mode-pill{font-size:11px;font-weight:700;color:var(--accent-text);padding:2px 8px;border-radius:7px;background:var(--accent-soft);border:1px solid var(--accent-soft-border)}

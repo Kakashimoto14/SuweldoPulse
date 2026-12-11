@@ -98,7 +98,7 @@ public class BudgetDueWidgetProvider extends AppWidgetProvider {
             rv.setTextViewText(R.id.bd_due_line, dueLine);
             rv.setTextColor(R.id.bd_due_line, t1);
 
-            int flags = PendingIntent.FLAG_UPDATE_CURRENT | 0x04000000;
+            int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
 
             Intent openDues = new Intent(ctx, MainActivity.class);
             openDues.setAction("com.kakashimoto14.sweldopulse.OPEN_DUES");
