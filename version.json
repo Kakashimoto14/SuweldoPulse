@@ -1,7 +1,7 @@
 {
-  "version": "2.13.1",
+  "version": "2.13.2",
   "apkUrl": "https://github.com/Kakashimoto14/SuweldoPulse/releases/latest",
-  "apkName": "SweldoPulse-v2.13.1.apk",
+  "apkName": "SweldoPulse-v2.13.2.apk",
   "apkSize": "Latest Build",
-  "notes": "SweldoPulse 2.13.1: shorter quick tour, Android app download on the website, clearer disclaimer."
+  "notes": "SweldoPulse 2.13.2: shorter quick tour, Android app download on the website, disclaimer, cleaner screens."
 }

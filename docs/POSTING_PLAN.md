@@ -19,15 +19,18 @@ If an old preview shows, paste the link in Facebook's Sharing Debugger and tap *
 
 ## Your images (in the `promo/` folder)
 
-All images are in English. All captions below are in Taglish.
+All images are in English and come in **light** and **dark** versions. All captions below are in Taglish.
+Every phone screen is the **full app screen** (sample data, Saturday Dec 12, 2026, 1st cutoff).
+
+**Light or dark?** Use **light** in Facebook groups (most people browse in light mode, and light stands out in the feed). Use **dark** on TikTok, Reels and Stories, where the app around it is dark. Don't mix both in one album.
 
 | File | Use it for |
 |---|---|
-| `promo/post-founder.jpg` | **Day 1 story post.** "Made by a working student." Portrait 4:5, fills the Facebook feed. |
-| `promo/post-square.jpg` | Group posts, Instagram feed |
-| `promo/post-story.jpg` | FB/IG Story, TikTok cover, Reels cover |
+| `promo/post-founder-light.jpg` / `-dark.jpg` | **Day 1 story post.** "Made by a working student." Portrait 4:5, fills the Facebook feed. |
+| `promo/post-square-light.jpg` / `-dark.jpg` | Group posts, Instagram feed |
+| `promo/post-story-light.jpg` / `-dark.jpg` | FB/IG Story, TikTok cover, Reels cover |
+| `promo/features/light/` or `promo/features/dark/` | **Feature album / carousel** (11 images, 4:5). Post one folder, all 11 together, in order. The last one has the install steps and the disclaimer. |
 | `og-image.png` | Shows by itself when you paste the link |
-| `promo/features/01-cover.jpg` … `11-get-it.jpg` | **Feature album / carousel** (11 images, 4:5). Post all of them together, in order. The last one has the install steps and the disclaimer. |
 
 Even better: a photo of **you** (no company logo showing) holding your phone with the app open. Faces get more likes than screenshots.
 Best proof: your **own payslip beside the app**, same take-home amount, names and IDs blurred.
@@ -89,11 +92,11 @@ Best times (Philippines): **12–1 PM** (lunch) and **8–10 PM** (after shift).
 
 | Day | Post | Image | Where |
 |---|---|---|---|
-| 1 | **Post A: your story** | `post-founder.jpg` or your photo | Your Page, your own profile, 3 groups |
+| 1 | **Post A: your story** | `post-founder-light.jpg` or your photo | Your Page, your own profile, 3 groups |
 | 2 | Reply to every comment. Fix any reported bug. | — | — |
-| 3 | Post B: feature album (11 images) | `promo/features/` | Your Page + 4 more groups |
-| 4 | Post D: 15-second video | `post-story.jpg` as cover | TikTok, FB Reels, IG Reels |
-| 5 | Post C: question hook, or Post E: payslip proof | `post-square.jpg` / your blurred payslip | 4 more groups, your Page |
+| 3 | Post B: feature album (11 images) | `promo/features/light/` | Your Page + 4 more groups |
+| 4 | Post D: 15-second video | `post-story-dark.jpg` as cover | TikTok, FB Reels, IG Reels |
+| 5 | Post C: question hook, or Post E: payslip proof | `post-square-light.jpg` / your blurred payslip | 4 more groups, your Page |
 | 6 | Post F: "inayos ko na" update | screenshot of the fix | Your Page + groups where people commented |
 | 7 | Check your numbers. Repost the best post in new groups. | — | — |
 
@@ -144,14 +147,14 @@ Short version for Stories, TikTok and short posts:
 >
 > ⚠️ *Disclaimer: Estimate lang po ang computation. Ang official payslip ng employer niyo pa rin ang final. Personal project ko ito, hindi official app ng McDonald's at hindi konektado sa SSS, PhilHealth, Pag-IBIG o BIR.*
 
-Image: `promo/post-founder.jpg`, or a photo of you with the app open (no company logo).
+Image: `promo/post-founder-light.jpg`, or a photo of you with the app open (no company logo).
 
-### Post B: feature album (Day 3, post all 11 images from `promo/features/`)
+### Post B: feature album (Day 3, post all 11 images from `promo/features/light/`)
 
 > Swipe ➡️ para makita lahat ng kaya ng SweldoPulse 👀
 >
 > 1️⃣ Live take-home pay, update every shift
-> 2️⃣ Log ng shift in 5 seconds
+> 2️⃣ Log ng shift in seconds
 > 3️⃣ Payslip bago pa mag-payday
 > 4️⃣ Budget: needs, wants, savings
 > 5️⃣ PayLater, utang at "sino may utang sa'yo" 😅
@@ -180,7 +183,7 @@ Image: `promo/post-founder.jpg`, or a photo of you with the app open (no company
 >
 > ⚠️ *Estimate lang, payslip pa rin ang final. Personal project, hindi official app ng kahit anong company o agency.*
 
-Image: `promo/post-square.jpg`
+Image: `promo/post-square-light.jpg`
 
 ### Post D: video (TikTok / Reels)
 
@@ -196,7 +199,7 @@ Image: `promo/post-square.jpg`
 > *Estimate lang, payslip pa rin ang final.*
 > #workingstudent #crewlife #sweldo #payday #bpo #ipon #budgeting #fyp
 
-Put `suweldopulse.vercel.app` in your TikTok and IG bio. Cover image: `promo/post-story.jpg`.
+Put `suweldopulse.vercel.app` in your TikTok and IG bio. Cover image: `promo/post-story-dark.jpg`.
 
 ### Post E: proof
 
@@ -225,7 +228,7 @@ Image: your payslip beside the app, names and IDs blurred.
 > Gawa ko 'to para sa ating mga part-timer 💚 Libre! Tap the link 👉 suweldopulse.vercel.app
 > *Estimate lang, payslip pa rin ang final.*
 
-Image: `promo/post-story.jpg`
+Image: `promo/post-story-dark.jpg`
 
 ### Reddit (r/phcareers, r/studentsph)
 

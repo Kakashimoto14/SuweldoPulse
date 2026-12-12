@@ -542,6 +542,17 @@ test('Install & sharing: one-tap install, direct APK link, link preview', () => 
   assert.ok(html.includes('Not linked to any employer, SSS, PhilHealth, Pag-IBIG or BIR.'));
 });
 
+test('Screen polish: short day types, holiday line named right, solid bottom bar', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(ROOT, 'app.css'), 'utf8');
+  const opts = [...(html.match(/<select id="m-mult"[\s\S]*?<\/select>/) || [''])[0].matchAll(/<option[^>]*>([^<]*)<\/option>/g)].map(m => m[1]);
+  assert.strictEqual(opts.length, 8);
+  opts.forEach(o => assert.ok(o.length <= 24, o));
+  assert.ok(appCode.includes("'Holiday & rest-day pay' : 'Holiday & rest-day premium'"));
+  // The bar must hide what scrolls under it (no see-through text).
+  (css.match(/--nav:[^;}]+/g) || []).forEach(v => assert.ok(!/rgba/.test(v), v));
+});
+
 test('Quick tour: short, plain steps that end on Settings', () => {
   const m = appCode.match(/const TOUR = \[([\s\S]*?)\n\];/);
   assert.ok(m, 'TOUR found');
