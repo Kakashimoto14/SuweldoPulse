@@ -45,3 +45,30 @@ What makes people try a payroll app is that it's **free, needs no sign-up, and i
 - **Proof of accuracy.** Post a side-by-side screenshot of the app vs a real payslip. Blur the names.
 - **Privacy promise.** "No sign-up. Your data stays on your phone." It's shown during setup and in Settings → Privacy.
 - **Fast answers.** Reply to comments and fix reported issues quickly. Release notes in the app show that you do.
+
+## 5. Can the repo be private?
+
+Yes, but **not as a simple switch**: five things would break the day you flip it.
+
+| What | Why it breaks |
+|---|---|
+| App updates (every installed APK) | The app checks `api.github.com/.../releases/latest` without logging in. A private repo answers "not found", so nobody gets updates. |
+| `suweldopulse.vercel.app/android` | The APK lives in GitHub Releases. Private release files need a GitHub login. |
+| Holiday list updates | The app reads `holidays.json` from `raw.githubusercontent.com`. Private files need a login. |
+| Report a problem | It opens a GitHub issue form. Strangers can't see a private repo. |
+| Version check fallback | Reads `version.json` from the repo. Same problem. |
+
+What keeps working: the website on Vercel (the free Hobby plan can deploy private repos from a personal account), and GitHub Actions (2,000 free minutes a month for private repos, plenty for this app).
+
+**If you want it private, the safe way (two repos):**
+1. Keep `SuweldoPulse` private (your code).
+2. Make a small **public** repo, e.g. `SuweldoPulse-releases`, that only holds releases, `holidays.json` and `version.json`.
+3. CI publishes each APK to the public repo (needs a GitHub token saved as a secret).
+4. Change `DEFAULT_REPO` in `app.js`, the `/android` link in `vercel.json`, and the feedback link.
+5. Ship one APK update **before** going private, so installed copies switch to the new repo first.
+
+**Recommendation for now: stay public.**
+- There are no secrets in the repo. Your signing key is in GitHub Secrets, not in the code.
+- Copying risk is low: there is no LICENSE file, so by default nobody may legally reuse or republish your code.
+- "Anyone can check the code" builds trust with users.
+- Going private makes sense later, e.g. if you add paid features. Ask Claude to set up the two-repo version then.

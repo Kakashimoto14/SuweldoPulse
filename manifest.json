@@ -1,6 +1,6 @@
 {
   "id": "/",
-  "name": "SweldoPulse \u2014 Salary & Shift Tracker",
+  "name": "SweldoPulse — Salary & Shift Tracker",
   "short_name": "SweldoPulse",
   "start_url": "./index.html",
   "scope": "./",
@@ -8,7 +8,7 @@
   "orientation": "any",
   "background_color": "#0B0D12",
   "theme_color": "#0B0D12",
-  "description": "Salary, shift timer, PH 2026/2027 payroll, smart budget, and 13th-month tracker for Philippine hourly workers.",
+  "description": "See your real take-home pay. Log shifts, auto PH deductions, budget. Free and offline.",
   "icons": [
     {
       "src": "./icon-192.png",
@@ -27,6 +27,26 @@
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "maskable"
+    }
+  ],
+  "categories": [
+    "finance",
+    "productivity"
+  ],
+  "screenshots": [
+    {
+      "src": "./promo/screen-home.png",
+      "sizes": "780x1688",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Take-home pay this cutoff"
+    },
+    {
+      "src": "./promo/screen-payslip.png",
+      "sizes": "780x1688",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Payslip with deductions"
     }
   ]
 }

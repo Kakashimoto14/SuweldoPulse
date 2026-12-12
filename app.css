@@ -710,3 +710,11 @@ details.set-group>.sg-body{padding:0 14px 14px;border-top:1px solid var(--line);
 .support-qr{display:block;width:min(240px,70vw);aspect-ratio:1;object-fit:contain;margin:4px auto 10px;border-radius:16px;background:#fff;border:1px solid var(--line);padding:8px}
 .support-steps{margin:0;padding-left:20px;display:grid;gap:6px;font-size:14px;color:var(--t2)}
 .support-steps b{color:var(--t1)}
+
+/* Install banner (web only) */
+.inst-banner{margin-bottom:10px}
+.inst-banner .ib-ic{width:34px;height:34px;border-radius:9px;flex:none}
+.inst-banner .icon-btn.sm{width:30px;height:30px;margin-right:-4px}
+.inst-banner{gap:8px}
+.inst-banner #ib-apk{padding:0 10px}
+@media (max-width:374px){.inst-banner .ib-ic{display:none}}

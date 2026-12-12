@@ -4,38 +4,16 @@ Copy, paste, post. Replace `[...]` parts first.
 
 ---
 
-## 1. Facebook post (Taglish, for groups)
+## 1. Facebook posts (Taglish)
 
-> **Magkano talaga ang matatanggap mo ngayong cutoff? 💸**
->
-> I made a free app for working students, crew, BPO and hourly workers:
-> **SweldoPulse**. Log your shift, see your real **take-home pay** after SSS, PhilHealth, Pag-IBIG and tax.
->
-> ✅ Night diff, OT, holidays (2× / 1.3×), rest days
-> ✅ Payslip view: compare with your actual sweldo
-> ✅ Budget, bills, utang tracker
-> ✅ **Walang sign-up. Data stays on your phone.**
->
-> 📱 Use it now (no install): https://suweldopulse.vercel.app
-> 🤖 Android APK: https://github.com/Kakashimoto14/SuweldoPulse/releases/latest
->
-> Tested against real payslips. If may mali, comment lang. Aayusin ko agad 🙏
->
-> [Photo: app screenshot beside your real payslip, names and IDs blurred]
+All posts, your founder story, the 7-day schedule and comment replies are in [`POSTING_PLAN.md`](POSTING_PLAN.md).
+Start with **Post A: your story**. Images (English) are in `promo/`.
 
-**Tips**
-- Post the payslip-vs-app photo. Proof beats features.
-- Good groups: working students, fast-food/retail crew, BPO, Pinoy freelancers, your school/company groups. Read each group's rules first.
-- Reply to every comment the first 24 hours. Fix reported bugs fast and post "Fixed in v2.x" updates.
-- If someone asks about the "Play Protect" warning, explain: "Normal ito sa apps na hindi galing Play Store. Tap *Scan app*, it will pass."
+## 2. Short caption (TikTok / Reels / Story)
 
-## 2. Short post (English, for TikTok/Reels caption or X)
-
-> Log a shift → see your real take-home pay (SSS, PhilHealth, Pag-IBIG, tax).
-> Free · no sign-up · data stays on your phone.
-> suweldopulse.vercel.app
-
-**15-second video idea:** open app → tap + → pick 4 PM–10 PM → take-home updates → cut to the payslip with the same amount.
+> POV: working student ka na laging nagugulat sa sahod 😭 kaya gumawa ako ng sariling app 💚
+> Libre, walang sign-up 👉 suweldopulse.vercel.app
+> *Estimate lang, payslip pa rin ang final.*
 
 ---
 
