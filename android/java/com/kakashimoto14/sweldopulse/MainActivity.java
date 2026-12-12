@@ -1216,6 +1216,22 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public boolean shareText(final String text) {
+            if (text == null || text.length() == 0 || text.length() > 2000) return false;
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    try {
+                        Intent send = new Intent(Intent.ACTION_SEND);
+                        send.setType("text/plain");
+                        send.putExtra(Intent.EXTRA_TEXT, text);
+                        startActivity(Intent.createChooser(send, "Share SweldoPulse"));
+                    } catch (Exception e) { }
+                }
+            });
+            return true;
+        }
+
+        @JavascriptInterface
         public boolean shareFile(String fileName, String content, String mimeType) {
             try {
                 String safe = (fileName == null ? "SweldoPulse-export.txt" : fileName).replaceAll("[^a-zA-Z0-9._-]", "_");

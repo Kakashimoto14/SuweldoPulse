@@ -261,7 +261,7 @@ html.card-obsidian .spark-tip,html.card-tinted .spark-tip{background:#F8FAFC;col
 .w-strip b{display:block;font-size:12.5px;font-weight:700;color:var(--wc-t1);white-space:nowrap;margin-top:2px}
 
 /* ---------- Quick Actions, Banners & Check-In ---------- */
-.qa{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.qa{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .qa-i{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:11px;font-weight:600;color:var(--t2);padding:2px 0}
 .qa-ic{width:46px;height:46px;border-radius:14px;background:var(--card);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;color:var(--t1);transition:transform .14s var(--ease),border-color .14s}
 .qa-i:active .qa-ic{transform:scale(.92)}
@@ -695,3 +695,15 @@ details.set-group>.sg-body{padding:0 14px 14px;border-top:1px solid var(--line);
 /* Clear focus for keyboard & switch-access users (inputs keep no outline but get a ring) */
 .field:focus,.money-field:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
 [role="button"]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* v2.11: nothing is printed on top of ring strokes; units sit under the ring */
+.ring .tx small{display:none}
+.ring .tx b{font-size:13px}
+.ring-wrap{min-width:52px}
+.ring-cap{white-space:nowrap}
+.d-c{padding:0 30px}
+.d-lbl{font-size:12px;font-weight:600;color:var(--t3)}
+.d-c b{font-size:17px;white-space:nowrap}.d-c b.long{font-size:14px}
+.hdr-sub:empty{display:none}
+.priv-list{list-style:none;margin:0;padding:0;display:grid;gap:10px;font-size:14px;line-height:1.45;color:var(--t2)}
+.priv-list b{color:var(--t1)}

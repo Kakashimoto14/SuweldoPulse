@@ -1,4 +1,4 @@
-const APP_VERSION = '2.10.0';
+const APP_VERSION = '2.11.0';
 const DEFAULT_REPO = 'Kakashimoto14/SuweldoPulse';
 const SHIFTS_KEY = 'sweldo_pulse_shifts_v2', SETTINGS_KEY = 'sweldo_pulse_settings_v2', GIGS_KEY = 'sweldo_pulse_gigs_v1', EXP_KEY = 'sweldo_pulse_expenses_v1', DEBTS_KEY = 'sweldo_pulse_debts_v1', LOCK_KEY = 'sweldo_pulse_lock_v1', BK_KEY = 'sweldo_pulse_last_backup', TOUR_KEY = 'sweldo_pulse_tour_done_v1';
 const $ = id => document.getElementById(id), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -966,7 +966,7 @@ function periodData(key, ignoreJobFilter = false, excludePlanned = false) {
 /* ================= navigation ================= */
 const greet = () => { const h = new Date().getHours(); return h < 5 ? 'Still up?' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; };
 // [title, subtitle, order (for slide direction), bottom-nav slot or -1 when the view has no tab]
-const VIEWS = { home: ['Home', 'Cutoff overview', 0, 0], insights: ['Insights', 'Yearly analytics & ledger', 0.5, 0], shifts: ['Shifts', 'History & search', 1, 1], budget: ['Money', 'Budget, bills & savings', 3, 3], deductions: ['Payslip', 'Breakdown & net pay', 4, 4], settings: ['Settings', 'Pay, security & more', 5, -1] };
+const VIEWS = { home: ['Home', '', 0, 0], insights: ['Insights', '', 0.5, 0], shifts: ['Shifts', '', 1, 1], budget: ['Money', '', 3, 3], deductions: ['Payslip', '', 4, 4], settings: ['Settings', '', 5, -1] };
 function replayEnter() { /* Kept lightweight with zero forced layout reflows for low-end devices */ }
 function go(v) {
   const m = VIEWS[v]; if (!m) return;
@@ -1241,14 +1241,14 @@ function renderHome() {
   renderJobBars();
   const filtJob = ui.jobF !== 'all' ? (settings.jobs || []).find(j => j.id === ui.jobF) : getActiveJob();
   const jobPrefix = ui.jobF !== 'all' && filtJob ? filtJob.name : ((settings.jobs && settings.jobs.length > 1) ? 'All workplaces' : ((filtJob && filtJob.name && filtJob.name !== 'Main job') ? filtJob.name : 'Main payroll'));
-  setText($('w-label'), `${jobPrefix} · ${P.badge}${isCur ? '' : (isPast ? ' · closed' : ' · upcoming')}`);
+  setText($('w-label'), ((settings.jobs && settings.jobs.length > 1) || ui.jobF !== 'all') ? `${jobPrefix} · ${P.badge}` : P.badge);
   $('w-live').style.display = isCur ? '' : 'none';
   // Hero = money EARNED so far. Planned shifts are shown separately as "projected" so users
   // never budget against pay they have not worked yet.
   const planned = D.list.filter(s => isShiftActive(s) && shiftStatusOf(s) === 'scheduled');
   const E = planned.length ? periodData(selKey, false, true) : D;
   setAmt(E.net);
-  setText($('w-amt-lbl'), planned.length ? 'Earned so far · take-home' : (isPast ? 'Take-home pay' : 'Take-home so far'));
+  setText($('w-amt-lbl'), isPast ? 'Take-home' : 'Take-home so far');
   const prevP = periodOf(dstr(addDays(P.start, -1))), prevD = periodData(prevP.key);
   const wDelta = $('w-delta');
   if (wDelta) {
@@ -1271,16 +1271,16 @@ function renderHome() {
     }
   }
   const lag = Math.max(0, +settings.payLag || 0), parts = [];
-  if (planned.length) parts.push(settings.hide ? `${planned.length} planned` : `${peso(D.net)} projected with ${planned.length} planned`);
+  if (planned.length) parts.push(settings.hide ? `${planned.length} planned` : `${peso(D.net)} with planned`);
   if (lag > 0) { const pdte = addDays(P.end, lag), diff = dayNum(dstr(pdte)) - dayNum(td); parts.push(`Payday ${MON[pdte.getMonth()]} ${pdte.getDate()}${diff >= 0 && diff <= 14 ? (diff === 0 ? ' · today' : ` · in ${diff}d`) : ''}`); }
-  setText($('w-sub'), parts.join(' · ') || (D.t.n ? '' : 'No shifts in this cutoff yet'));
+  setText($('w-sub'), parts.join(' · ') || (D.t.n ? '' : 'No shifts yet'));
   setText($('ws-g'), money(E.grossAll)); setText($('ws-d'), settings.hide ? MASK : '−' + peso(E.d.total)); setText($('ws-h'), E.t.n ? `${fh(E.t.hrs)} · ${E.t.n} shift${E.t.n === 1 ? '' : 's'}` : '0h');
   const left = dayNum(P.endStr) - dayNum(td), total = dayNum(P.endStr) - dayNum(P.startStr) + 1;
   let f, n, u;
   if (isCur) { f = Math.min(1, (dayNum(td) - dayNum(P.startStr) + 1) / total); n = left === 0 ? '0' : String(left); u = left === 1 ? 'day' : 'days'; }
   else if (isPast) { f = 1; n = '✓'; u = 'closed'; }
   else { const st = dayNum(P.startStr) - dayNum(td); f = 0; n = String(st); u = 'to start'; }
-  setText($('ring-n'), n); setText($('ring-u'), u); setText($('ring-cap'), isCur ? 'left in cutoff' : (isPast ? 'cutoff closed' : 'until start')); $('ring-pg').style.strokeDashoffset = String(100.5 * (1 - f));
+  setText($('ring-n'), n); setText($('ring-cap'), isCur ? `${u} left` : (isPast ? 'Closed' : 'to start')); $('ring-pg').style.strokeDashoffset = String(100.5 * (1 - f));
   $('ring').title = isCur ? `Cutoff ends ${MON[P.end.getMonth()]} ${P.end.getDate()}` : 'Cutoff status';
   const goal = +settings.goal || 0; $('w-goal').classList.toggle('hidden', !(goal > 0));
   if (goal > 0) {
@@ -1292,7 +1292,7 @@ function renderHome() {
         const rem = r2(goal - E.net);
         const avgShift = D.t.n > 0 ? (D.t.gross / D.t.n) : (settings.hourlyRate * 6);
         const needSh = avgShift > 0 ? Math.max(1, Math.ceil(rem / avgShift)) : 0;
-        gLabel = `Goal ${pc}% · ${peso(rem)} to go${needSh ? ` (~${needSh} more shift${needSh === 1 ? '' : 's'})` : ''}`;
+        gLabel = `Goal ${pc}% · ${peso(rem)} to go`;
       }
     }
     setText($('g-txt'), gLabel); $('g-fill').style.transform = `scaleX(${pc / 100})`;
@@ -1322,7 +1322,7 @@ function renderHome() {
       wgDelta.className = 'w-delta num hidden';
     }
   }
-  setText($('wg-sub'), topStream ? `Top stream: ${topStream[0]}` : 'No side gigs logged in this cutoff yet');
+  setText($('wg-sub'), topStream ? topStream[0] : 'No gigs yet');
   renderSpark(P, D.gList.filter(g => g.status !== 'pending'), ti, W, 'gig-spark', g => g.amount);
   const pPct = D.gigTotal > 0 ? Math.round(D.gigPaid / D.gigTotal * 100) : 0;
   const pePct = D.gigTotal > 0 ? Math.max(0, 100 - pPct) : 0;
@@ -1337,7 +1337,7 @@ function renderHome() {
   const recItems = [...D.list.map(s => ({ k: 's', date: s.date, id: s.id, st: s.startTime || '', o: s })), ...D.gList.map(g => ({ k: 'g', date: g.date, id: g.id, st: g.startTime || '23:59', o: g }))]
     .sort((a, b) => b.date.localeCompare(a.date) || b.st.localeCompare(a.st) || b.id - a.id);
   const rec = recItems.slice(0, 3);
-  setText($('recent-h'), recItems.length > 3 ? `Latest of ${recItems.length} entries` : 'Activity this cutoff');
+  setText($('recent-h'), 'Recent');
   setHTML($('recent-list'), rec.length ? rec.map(x => x.k === 'g' ? gigRow(x.o, false) : shiftRow(x.o, false)).join('') : `<div class="empty"><b>Nothing logged yet</b>Tap “Log shift” or “Bulk week” to see your pay build up.</div>`);
   const lb = +localStorage.getItem(BK_KEY) || 0, nag = $('backup-nag'), need = shifts.length && (!lb || Date.now() - lb > 14 * 864e5);
   nag.classList.toggle('hidden', !need); if (need) setText(nag, `⚠ ${lb ? 'Last backup was over 2 weeks ago' : 'You have no backup yet'} — tap to back up`);
@@ -1368,7 +1368,7 @@ function renderTrend() {
   while (cols.length > 2 && activeNetOf(cols[0].D) <= 0) cols.shift();
   const max = Math.max(0, ...cols.map(c => activeNetOf(c.D)));
   const n = cols.length, curNet = activeNetOf(cols[n - 1].D), prevNet = activeNetOf(cols[n - 2].D), delta = $('trend-delta');
-  setText($('trend-sub'), `Take-home pay · last ${n} cutoffs · tap a bar`);
+  setText($('trend-sub'), 'Take-home');
   if (prevNet > 0) {
     const pc = Math.round((curNet - prevNet) / prevNet * 100);
     setText(delta, settings.hide ? 'vs prev' : `${pc >= 0 ? '▲ +' : '▼ '}${pc}% vs prev`);
@@ -1671,22 +1671,22 @@ function renderBudget(net, payNet = net, gigNet = 0) {
   const sl = $('bc-spent-line');
   if (sl) {
     sl.classList.toggle('hidden', !(spTot > 0));
-    if (spTot > 0) setText(sl, settings.hide ? `${exList.length} expenses logged` : `Spent ${peso(spTot)} · ${leftAll >= 0 ? peso(leftAll) + ' remaining' : peso(Math.abs(leftAll)) + ' over net'}`);
+    if (spTot > 0) setText(sl, settings.hide ? `${exList.length} spent` : `Spent ${peso(spTot)} · ${leftAll >= 0 ? peso(leftAll) + ' left' : peso(Math.abs(leftAll)) + ' over'}`);
   }
   let off = 0; [['dn', n], ['dw', w], ['ds', s]].forEach(([id, p]) => { const el = $(id), full = DONUT_C * p / 100, len = Math.max(0, full - (p > 0 && p < 100 ? 3 : 0)); el.style.strokeDasharray = `${len} ${DONUT_C - len}`; el.style.strokeDashoffset = String(-off); off += full; });
   const btl = $('bc-tot-line');
   if (btl) {
     btl.classList.toggle('hidden', !(gigNet > 0));
-    if (gigNet > 0) setText(btl, settings.hide ? 'Total: Payroll + Side gigs' : `Total ${peso(net)} (Payroll ${peso(payNet)} + Gigs ${peso(gigNet)})`);
+    if (gigNet > 0) setText(btl, settings.hide ? 'Pay + gigs' : `Pay ${peso(payNet)} + gigs ${peso(gigNet)}`);
   }
-  setText($('d-lbl'), spTot > 0 ? 'Remaining' : (gigNet > 0 ? 'Total earnings' : 'Net pay'));
-  setText($('d-net'), money(spTot > 0 ? leftAll : net));
-  setText($('bud-period2'), periodFromKey(selKey).label);
+  setText($('d-lbl'), spTot > 0 ? 'Left' : (gigNet > 0 ? 'Income' : 'Take-home'));
+  setText($('d-net'), money(spTot > 0 ? leftAll : net)); $('d-net').classList.toggle('long', ($('d-net').textContent || '').length > 10);
+  
   const remN = r2(an - spN), remW = r2(aw - spW);
-  setText($('bp-n'), `${n}% · spent ${money(spN)}`); setText($('bp-w'), `${w}% · spent ${money(spW)}`); setText($('bp-s'), `${s}% target`);
+  setText($('bp-n'), spN > 0 ? `${n}% · spent ${money(spN)}` : `${n}%`); setText($('bp-w'), spW > 0 ? `${w}% · spent ${money(spW)}` : `${w}%`); setText($('bp-s'), `${s}%`);
   setText($('ba-n'), money(an)); setText($('ba-w'), money(aw)); setText($('ba-s'), money(as));
-  setText($('br-n'), remN >= 0 ? `${money(remN)} left` : `${money(Math.abs(remN))} over`);
-  setText($('br-w'), remW >= 0 ? `${money(remW)} left` : `${money(Math.abs(remW))} over`);
+  setText($('br-n'), spN <= 0 ? '' : remN >= 0 ? `${money(remN)} left` : `${money(Math.abs(remN))} over`);
+  setText($('br-w'), spW <= 0 ? '' : remW >= 0 ? `${money(remW)} left` : `${money(Math.abs(remW))} over`);
   $('br-n').style.color = remN < 0 ? 'var(--bad)' : '';
   $('br-w').style.color = remW < 0 ? 'var(--bad)' : '';
   const rn = an > 0 ? Math.min(1, spN / an) : (spN > 0 ? 1 : 0), rw = aw > 0 ? Math.min(1, spW / aw) : (spW > 0 ? 1 : 0);
@@ -1694,7 +1694,7 @@ function renderBudget(net, payNet = net, gigNet = 0) {
   if (ebn) { ebn.style.transform = `scaleX(${rn.toFixed(3)})`; ebn.className = spN > an ? 'bad' : (rn > 0.85 ? 'warn' : 'needs'); }
   if (ebw) { ebw.style.transform = `scaleX(${rw.toFixed(3)})`; ebw.className = spW > aw ? 'bad' : (rw > 0.85 ? 'warn' : 'wants'); }
   setText($('bud-net'), (gigNet > 0 ? 'Total: ' : 'Net: ') + money(net));
-  setText($('bud-period'), gigNet > 0 ? (settings.hide ? `Total earnings · ${periodFromKey(selKey).label}` : `Payroll ${peso(payNet)} + Gigs ${peso(gigNet)} · ${periodFromKey(selKey).label}`) : `Payroll · ${periodFromKey(selKey).label}`);
+  setText($('bud-period'), gigNet > 0 ? (settings.hide ? 'Pay + gigs' : `Pay ${peso(payNet)} + gigs ${peso(gigNet)}`) : '');
   const actDues = debts.filter(d => !d.settled && d.kind !== 'owed');
   const duesBal = r2(actDues.reduce((a, d) => a + debtRemaining(d), 0));
   const vList = Array.isArray(settings.vaults) ? settings.vaults : [];
@@ -1702,10 +1702,10 @@ function renderBudget(net, payNet = net, gigNet = 0) {
   if ($('bs-rem')) {
     setText($('bs-rem'), money(leftAll)); $('bs-rem').style.color = leftAll < 0 ? 'var(--bad)' : '';
     const projPart = budProjectedPart();
-    setText($('bs-rem-sub'), leftAll < 0 ? 'Over this cutoff’s pay' : (projPart > 0 ? `Incl. ${money(projPart)} not yet worked` : 'After spending'));
-    setText($('bs-spent'), money(spTot)); setText($('bs-spent-sub'), `${exList.length} item${exList.length === 1 ? '' : 's'}`);
+    setText($('bs-rem-sub'), leftAll < 0 ? 'Over budget' : (projPart > 0 ? `Incl. ${money(projPart)} planned` : ''));
+    setText($('bs-spent'), money(spTot)); setText($('bs-spent-sub'), exList.length ? `${exList.length} item${exList.length === 1 ? '' : 's'}` : '');
     setText($('bs-dues'), money(duesBal)); setText($('bs-dues-sub'), actDues.length ? `${actDues.length} active` : 'All clear');
-    setText($('bs-vaults'), money(vTot)); setText($('bs-vaults-sub'), `${vList.length} goal${vList.length === 1 ? '' : 's'}`);
+    setText($('bs-vaults'), money(vTot)); setText($('bs-vaults-sub'), vList.length ? `${vList.length} goal${vList.length === 1 ? '' : 's'}` : '');
   }
   if (curView === 'budget') {
     if (ui.budTab === 'overview') renderCashflow(leftAll);
@@ -1726,7 +1726,7 @@ function renderBills(exList) {
   const paidIds = new Set(exList.filter(e => e.billId).map(e => e.billId));
   const paidCount = due.filter(b => paidIds.has(b.id)).length;
   const dueSum = r2(due.reduce((a, b) => a + (+b.amount || 0), 0));
-  setText($('bill-sub'), due.length ? `${paidCount}/${due.length} paid · ${money(dueSum)} total` : (all.length ? 'No bills due in this cutoff' : 'Save rent, load, internet or tuition once'));
+  setText($('bill-sub'), due.length ? `${paidCount}/${due.length} paid · ${money(dueSum)} total` : (all.length ? 'No bills due in this cutoff' : 'Add rent, load, internet'));
   if (!due.length) {
     setHTML($('bill-list'), all.length ? '<p class="note">Your saved bills are scheduled for the other cutoff.</p>' : '<p class="note">Tap “+ Add bill” to create a 1-tap payday checklist.</p>');
     return;
@@ -2025,7 +2025,7 @@ function renderPayslip() {
     lBar.classList.toggle('hidden', !D.locked);
     if (D.locked) setText($('ps-lock-msg'), D.lockedAuto ? 'Auto-locked after reconciliation — safe from rate/rule edits' : "Snapshot locked — rate & rule changes won't alter this cutoff");
   }
-  if ($('ded-adj-sub')) setText($('ded-adj-sub'), D.locked ? 'This cutoff is locked — unlock above to edit deductions' : 'Saved for this cutoff — past cutoffs stay locked');
+  if ($('ded-adj-sub')) setText($('ded-adj-sub'), D.locked ? 'Locked. Unlock to edit.' : '');
   if ($('ded-adj-card')) $('ded-adj-card').style.opacity = D.locked ? '.68' : '';
   const setTag = (id, txt, cls) => { const el = $(id); if (!el) return; el.classList.toggle('hidden', !txt); if (txt) { setText(el, txt); el.className = 'ps-basis' + (cls ? ' ' + cls : ''); } };
   if (D.locked) {
@@ -2066,11 +2066,11 @@ function renderPayslip() {
       setText(sub, settings.hide ? 'Actual: over' : `Actual: ${peso(D.actual)} · +${s} over`);
     }
   }
-  const n = $('stat-note'), capNote = d.capped ? ' Deductions are limited to your total earnings for this cutoff.' : '';
+  const n = $('stat-note'), capNote = d.capped ? ' Capped at your pay.' : '';
   if (settings.autoDeduct && d.est) {
-    const lowTxt = d.est.skippedLow ? ` · SSS/PhilHealth skipped (below ${peso(settings.statMinGross || 0)} threshold)` : (d.est.deferred ? ' · includes deferred 1st-cutoff SSS/PhilHealth' : '');
-    n.textContent = `SSS MSC ${peso(d.est.msc)} · Pag-IBIG ${Math.round(d.est.piRate * 100)}% of Basic (${peso(psBasic)}) · ${settings.mwe ? 'MWE tax-exempt' : 'TRAIN tax'}${lowTxt}.${capNote}`;
-  } else n.textContent = "2026–2027 PH rules: SSS 5% MSC (₱250 min), PhilHealth 2.5% (₱250 min), Pag-IBIG 2% of Basic Pay (max ₱200/mo)." + capNote;
+    const lowTxt = d.est.skippedLow ? ' SSS & PhilHealth skipped (low pay).' : (d.est.deferred ? ' Includes last cutoff’s SSS & PhilHealth.' : '');
+    n.textContent = `Estimated.${settings.mwe ? ' No tax on minimum wage.' : ''}${lowTxt}${capNote}`;
+  } else n.textContent = 'Type the amounts on your payslip.' + capNote;
   const gn = $('ps-gig-note');
   if (gn) {
     gn.classList.toggle('hidden', !(D.gigTotal > 0));
@@ -2126,11 +2126,11 @@ function updateT13TaxBadge(val) {
   const ceiling = 90000;
   if (val <= ceiling) {
     setText(chip, 'Tax-free'); chip.className = 'chip ok num';
-    setText(note, `BIR TRAIN Law: ${peso(val)} is within the ₱90,000 tax-exempt ceiling (100% tax-free).`);
+    setText(note, 'Tax-free up to ₱90,000 a year.');
   } else {
     const excess = r2(val - ceiling);
     setText(chip, `+${shortPeso(excess)} taxable`); chip.className = 'chip warn num';
-    setText(note, `Exceeds ₱90,000 tax-free ceiling by ${peso(excess)} (excess is subject to income tax).`);
+    setText(note, `${peso(excess)} over the ₱90,000 tax-free limit is taxed.`);
   }
 }
 function renderSmart13th(yr) {
@@ -2147,13 +2147,13 @@ function renderSmart13th(yr) {
   setText($('t13-logged-basic'), peso(s.loggedBasic));
   setText($('t13-pace-proj'), peso(s.projectedLogged));
   setText($('t13-pace-note'), s.activeMonths > 0
-    ? `${s.activeMonths} month${s.activeMonths > 1 ? 's' : ''} worked · avg ${peso(s.avgMoBasic)}/mo basic${s.plannedBasic > 0 ? ` · +${peso(s.plannedBasic)} from planned shifts` : ''}${s.remMonths > 0 ? ` · ${s.remMonths} more month${s.remMonths > 1 ? 's' : ''} estimated at your average` : ''}`
-    : `Log regular shifts in ${y} or switch to Payslip YTD to enter your employer YTD Basic.`);
+    ? `Avg ${peso(s.avgMoBasic)}/month basic${s.plannedBasic > 0 ? ` · incl. ${peso(s.plannedBasic)} planned` : ''}`
+    : `Log shifts in ${y}, or use Payslip YTD.`);
   setText($('t13-after-basic'), '+' + peso(s.afterBasic));
   setText($('t13-comb-basic'), peso(s.combinedBasic));
   setText($('t13-ytd-note'), s.baseAmt > 0
-    ? (s.baseDate ? `Payslip YTD ${peso(s.baseAmt)} + shifts logged after ${fmtDay(s.baseDate)} (${peso(s.afterBasic)}) ÷ 12.` : `Payslip YTD ${peso(s.baseAmt)} ÷ 12. Set an “As of” date to auto-add newer logged shifts.`)
-    : 'Enter the YTD BASIC from your latest printed payslip — SweldoPulse auto-adds newer shifts and divides by 12.');
+    ? (s.baseDate ? `${peso(s.baseAmt)} + ${peso(s.afterBasic)} after ${fmtDay(s.baseDate)}, ÷ 12` : `${peso(s.baseAmt)} ÷ 12. Add the payslip date to include newer shifts.`)
+    : 'Copy “YTD Basic” from your latest payslip.');
 
   if (ui.t13Mode === 'ytd') {
     setText($('t13-sub'), `Payslip YTD (${y}) · ${peso(s.earnedCombined)}`);
@@ -2215,7 +2215,7 @@ function syncDedUI() {
   if (hw) {
     const sg = suggestedHolidayPay(k);
     hw.classList.toggle('hidden', !sg.list.length);
-    if (sg.list.length) setHTML(hw, `${esc(sg.list.map(x => `${fmtDay(x.date)} (${x.name})`).join(', '))} — not worked. If you worked or were on paid leave the workday before, you are owed about <b>${peso(sg.amount)}</b>. <button type="button" class="link" onclick="applySuggestedHolidayPay()">Add it</button>`);
+    if (sg.list.length) setHTML(hw, `Off on ${esc(sg.list.map(x => fmtDay(x.date).replace(/^\w+, /, '')).join(' & '))}? You may get <b>${peso(sg.amount)}</b> holiday pay if you worked the day before. <button type="button" class="link" onclick="applySuggestedHolidayPay()">Add</button>`);
   }
   const aEl = $('in-actual'); if (aEl && document.activeElement !== aEl) aEl.value = act !== null ? act : '';
 }
@@ -2579,7 +2579,7 @@ function renderStationChips() {
   const map = new Map();
   shifts.forEach(s => { const n = (s.note || '').trim(); if (!n) return; const k = n.toLowerCase(); const cur = map.get(k) || { n, c: 0 }; cur.c++; cur.n = n; map.set(k, cur); });
   const list = [...map.values()].sort((a, b) => b.c - a.c).map(x => x.n).slice(0, 8);
-  ['Regular Shift', 'Opening', 'Mid', 'Closing'].forEach(d => { if (list.length < 4 && !list.some(x => x.toLowerCase() === d.toLowerCase())) list.push(d); });
+  ['Morning', 'Mid', 'Night'].forEach(d => { if (list.length < 3 && !list.some(x => x.toLowerCase() === d.toLowerCase())) list.push(d); });
   _stationItems = list;
   setHTML(box, list.map((n, i) => `<button type="button" class="schip press" data-st="${esc(n.toLowerCase())}" onclick="pickStationIdx(${i})">${esc(n)}</button>`).join(''));
   syncStationHighlight();
@@ -2902,7 +2902,7 @@ async function clearCutoff() {
 let _ioParsed = [], _ioPrevT = 0, _ioWeekOff = null;
 const IO_TEMPLATE = () => {
   const d0 = addDays(new Date(), 1), d1 = addDays(new Date(), 2), d2 = addDays(new Date(), 3);
-  return `${MON[d0.getMonth()]} ${d0.getDate()} | 4:00 PM - 10:00 PM | Lobby\n${MON[d1.getMonth()]} ${d1.getDate()} | 6:00 PM - 12:00 AM | Grill\n${MON[d2.getMonth()]} ${d2.getDate()} | OFF`;
+  return `${MON[d0.getMonth()]} ${d0.getDate()} | 4:00 PM - 10:00 PM | Store\n${MON[d1.getMonth()]} ${d1.getDate()} | 6:00 PM - 12:00 AM | Warehouse\n${MON[d2.getMonth()]} ${d2.getDate()} | OFF`;
 };
 function openIO() {
   const dow = new Date().getDay();
@@ -2928,7 +2928,7 @@ async function pasteIntoIo() {
 function clearIoText() { $('io-text').value = ''; updateIoPreview(); }
 function fillExample() {
   const d0 = addDays(new Date(), 1), d1 = addDays(new Date(), 2), d2 = addDays(new Date(), 3);
-  $('io-text').value = `${MON[d0.getMonth()]}. ${d0.getDate()} - 6-12mn (${DOW[d0.getDay()]}.)\nLOBBY\n${MON[d1.getMonth()]} ${d1.getDate()} | 8-5 (1h break) | Prepping\n${MON[d2.getMonth()]} ${d2.getDate()} | OFF\nM/W/F 4-10pm Grill`;
+  $('io-text').value = `${MON[d0.getMonth()]}. ${d0.getDate()} - 6-12mn (${DOW[d0.getDay()]}.)\nSTORE\n${MON[d1.getMonth()]} ${d1.getDate()} | 8-5 (1h break) | Office\n${MON[d2.getMonth()]} ${d2.getDate()} | OFF\nM/W/F 4-10pm Warehouse`;
   updateIoPreview();
 }
 async function copyText(text) {
@@ -3342,7 +3342,7 @@ function applyArea() {
   const preset = PH_WAGE_PRESETS[v];
   if (preset) { $('set-rate').value = preset.rate; settings.hourlyRate = preset.rate; }
   updateDailyHint(); persistSettings(); render();
-  toast(`Rate set to ${peso(settings.hourlyRate)}/hr · applies to new shifts`);
+  toast(`Rate: ${peso(settings.hourlyRate)}/hr for new shifts`);
 }
 function onRateInput() {
   const v = Math.max(0, parseFloat($('set-rate').value) || 0); settings.hourlyRate = v;
@@ -3495,6 +3495,35 @@ function checkReminder() {
 
 /* ---- updates (in-app auto-downloader + 4-layer verification) ---- */
 const semver = (a, b) => { const x = String(a).replace(/^v/i, '').split('.').map(n => +n || 0), y = String(b).replace(/^v/i, '').split('.').map(n => +n || 0); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; };
+/* ---- Going public: fill these in before you share the app ----
+   site:    your public web link (e.g. https://sweldopulse.vercel.app). Used by "Share app".
+   support: a tip page (Ko-fi, Buy Me a Coffee, or a page with your GCash/Maya QR).
+            The "Support" button stays hidden while this is empty. */
+const APP_LINKS = { site: '', support: '' };
+const isWebHost = () => !window.AndroidBridge && location.protocol === 'https:' && !/^(localhost|127\.|appassets\.)/.test(location.hostname);
+const appShareUrl = () => APP_LINKS.site || (isWebHost() ? location.origin : `https://github.com/${repoName()}/releases/latest`);
+async function shareApp() {
+  const url = appShareUrl(), text = `SweldoPulse — see your real take-home pay (SSS, PhilHealth, Pag-IBIG, tax). Free, no sign-up: ${url}`;
+  if (window.AndroidBridge && typeof AndroidBridge.shareText === 'function') { try { if (AndroidBridge.shareText(text)) return; } catch (e) {} }
+  if (navigator.share) { try { await navigator.share({ title: 'SweldoPulse', text, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(text); toast('Link copied'); } catch (e) { toast(url); }
+}
+function openSupport() { if (APP_LINKS.support) window.open(APP_LINKS.support, '_blank', 'noopener'); }
+// Anonymous visit counts for the WEB version only (Vercel Web Analytics: no cookies, no personal data).
+// Turn it on in Vercel → Project → Analytics. The Android app sends nothing.
+function initWebStats() {
+  if (!isWebHost() || document.getElementById('vstats')) return;
+  const s = document.createElement('script'); s.id = 'vstats'; s.defer = true; s.src = '/_vercel/insights/script.js'; document.head.appendChild(s);
+  const pw = $('priv-web'); if (pw) pw.classList.remove('hidden');
+}
+// One gentle, one-time thank-you after someone has clearly found the app useful.
+function maybeAskSupport() {
+  if (!APP_LINKS.support) return;
+  try { if (localStorage.getItem('sp_support_asked')) return; } catch (e) { return; }
+  if (shifts.filter(isShiftActive).length < 20) return;
+  try { localStorage.setItem('sp_support_asked', '1'); } catch (e) {}
+  toast('Is SweldoPulse helping you? A small tip keeps it free.', { label: 'Support', fn: openSupport });
+}
 const repoName = () => (settings.repo || DEFAULT_REPO).trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\.git$/i, '').replace(/^\/+|\/+$/g, '');
 const hasNativeUpdater = () => !!(window.AndroidBridge && typeof AndroidBridge.downloadUpdate === 'function');
 const fmtBytes = b => b >= 1048576 ? (b / 1048576).toFixed(2) + ' MB' : (b >= 1024 ? Math.round(b / 1024) + ' KB' : (b || 0) + ' B');
@@ -3883,7 +3912,7 @@ function migrateLegacyPublicBackup() {
     localStorage.setItem('sp_pubbk_migrated', '1');
     if (AndroidBridge.hasLegacyPlainBackup()) {
       AndroidBridge.deletePublicBackup();
-      runOrQueueUnlocked(() => setTimeout(() => toast('For privacy, the unprotected backup in Documents was removed. Turn on “Encrypted copy in Documents” to keep one.', { label: 'Settings', fn: () => openSettingsGroup('data') }), 1600));
+      runOrQueueUnlocked(() => setTimeout(() => toast('Old unprotected backup removed. Turn on the encrypted copy to keep one.', { label: 'Settings', fn: () => openSettingsGroup('data') }), 1600));
     }
   } catch (e) {}
 }
@@ -4505,7 +4534,7 @@ async function pinKey(k) {
 }
 function failPin(msg, retitle) { const d = $('pin-dots'); d.classList.remove('shake'); requestAnimationFrame(() => d.classList.add('shake')); if (navigator.vibrate) navigator.vibrate(60); setTimeout(() => lockUI(retitle || $('lock-title').textContent, msg), 340); }
 function lockSetupFlow() {
-  if (!(window.crypto && crypto.subtle)) toast('Tip: Use HTTPS or the Android app for hardware-grade PBKDF2 PIN hashing');
+  if (!(window.crypto && crypto.subtle)) toast('Tip: the Android app keeps your PIN safest');
   const c = lockCfg(); if (c) { pinMode = 'verify-change'; lockUI('Enter current PIN', 'Verify before changing', true); } else { pinLen = 4; pinMode = 'set1'; lockUI('Create PIN', '4 digits to protect your pay data', true); }
 }
 function lockRemoveFlow() { pinMode = 'verify-remove'; lockUI('Enter PIN to remove', 'Verify your current PIN', true); }
@@ -4636,34 +4665,83 @@ document.addEventListener('visibilitychange', () => {
 /* ================= splash + tour ================= */
 let splashDone = false, tourIdx = 0, tourBusy = false;
 function dismissSplash() { const el = $('sp-splash'); if (!el || splashDone) return; splashDone = true; try { sessionStorage.setItem('sp_splash_seen', '1'); } catch (e) {} el.classList.add('out'); setTimeout(() => { el.remove(); afterSplash(); }, 380); }
-function afterSplash() { let first = false; try { first = !localStorage.getItem(TOUR_KEY) && !shifts.length; } catch (e) {} if (first && !lockVisible()) startTour(true); }
+function afterSplash() {
+  initWebStats(); { const sb = $('support-btn'); if (sb) sb.classList.toggle('hidden', !APP_LINKS.support); }
+  try { if (localStorage.getItem(TOUR_KEY)) setTimeout(maybeAskSupport, 4000); } catch (e) {}
+  let first = false; try { first = !localStorage.getItem(TOUR_KEY) && !shifts.length; } catch (e) {} if (first && !lockVisible()) openSetup(); }
+/* ---- First-run setup: 3 questions, then straight to logging ---- */
+let _su = { unit: 'day', sched: 'semi' };
+function openSetup() {
+  const copy = (from, to) => { const f = $(from), t = $(to); if (f && t && !t.options.length) setHTML(t, f.innerHTML); };
+  copy('set-profile', 'su-profile'); copy('set-area', 'su-area');
+  const sp = $('su-profile'); if (sp) { const o = [...sp.options].find(x => x.value === 'custom'); if (o) o.remove(); sp.value = WORK_PROFILES[settings.workProfile] ? settings.workProfile : 'crew'; }
+  const sa = $('su-area');
+  if (sa && ![...sa.options].some(o => o.value === '')) { const o = document.createElement('option'); o.value = ''; o.textContent = 'Choose your region…'; sa.insertBefore(o, sa.firstChild); }
+  if (sa) sa.value = '';
+  suSched(settings.schedule === 'monthly' ? 'semi' : (settings.schedule || 'semi')); suUnit('day');
+  const sr = $('su-rate'); if (sr) { sr.value = ''; sr.placeholder = 'or type your pay'; }
+  openSheet('setup-sheet');
+}
+function suUnit(u) {
+  const el = $('su-rate'), v = el ? parseFloat(el.value) : NaN, prev = _su.unit;
+  _su.unit = u; $$('#su-unit button').forEach(b => b.classList.toggle('on', b.dataset.u === u));
+  if (el && v > 0 && prev !== u) el.value = u === 'day' ? r2(v * 8) : r2(v / 8);
+}
+function suSched(s) { _su.sched = s; $$('#su-sched button').forEach(b => b.classList.toggle('on', b.dataset.s === s)); }
+function suAreaChange() { const p = PH_WAGE_PRESETS[$('su-area').value], el = $('su-rate'); if (!el) return; if (p) el.value = _su.unit === 'day' ? p.daily : p.rate; else { el.value = ''; el.focus(); } }
+// Which wage preset (if any) the typed pay matches — compared per day or per hour as typed.
+function suMatch() {
+  const v = Math.max(0, parseFloat($('su-rate').value) || 0);
+  return Object.keys(PH_WAGE_PRESETS).find(k => Math.abs((_su.unit === 'day' ? PH_WAGE_PRESETS[k].daily : PH_WAGE_PRESETS[k].rate) - v) < 0.01) || '';
+}
+function suRateInput() { const sel = $('su-area'), cur = sel.value, m = suMatch(); sel.value = m && PH_WAGE_PRESETS[cur] && suMatchOf(cur) ? cur : (m || 'custom'); }
+const suMatchOf = k => { const v = parseFloat($('su-rate').value) || 0, p = PH_WAGE_PRESETS[k]; return !!p && Math.abs((_su.unit === 'day' ? p.daily : p.rate) - v) < 0.01; };
+function suProfileChange() { const p = WORK_PROFILES[$('su-profile').value]; if (p && p.schedule !== 'monthly') suSched(p.schedule); }
+function finishSetup(skip) {
+  if (!skip) {
+    const v = Math.max(0, parseFloat($('su-rate').value) || 0), sel = $('su-area').value;
+    const match = suMatchOf(sel) ? sel : suMatch();
+    const hr = match ? PH_WAGE_PRESETS[match].rate : (_su.unit === 'day' ? r2(v / 8) : v);
+    if (!(hr > 0)) { toast('Choose your region or type your pay'); $('su-rate').focus(); return; }
+    const prof = WORK_PROFILES[$('su-profile').value];
+    if (prof) Object.assign(settings, { schedule: prof.schedule, preHolidayRule: prof.preHolidayRule, holidayExclBasic: prof.holidayExclBasic, ndRate: prof.ndRate, otThreshold: prof.otThreshold, autoDeduct: prof.autoDeduct, deductMode: prof.deductMode, statMinGross: prof.statMinGross, mwe: prof.mwe });
+    settings.workProfile = $('su-profile').value;
+    settings.hourlyRate = hr;
+    settings.calabarzonArea = match || 'custom';
+    // A rate above the region's minimum wage means income tax may apply.
+    if (!match && prof && prof.mwe) settings.mwe = false;
+    settings.schedule = _su.sched;
+    _pm.clear(); _pdc.clear(); selKey = curPeriod().key;
+    persistSettings(); syncSettingsUI();
+  }
+  try { localStorage.setItem(TOUR_KEY, '1'); } catch (e) {}
+  closeSheet('setup-sheet'); render();
+  toast(skip ? 'You can set your pay in Settings' : 'All set! Tap + after each shift');
+}
 function initBrand() {
   const sp = $('sp-splash'); let seen = false; try { seen = sessionStorage.getItem('sp_splash_seen') === '1'; } catch (e) {}
   if (root.classList.contains('locked') || seen) { sp.remove(); splashDone = true; setTimeout(afterSplash, 300); return; }
   setTimeout(dismissSplash, matchMedia('(prefers-reduced-motion: reduce)').matches ? 500 : 1300);
 }
 const RELEASE_NOTES = {
-  version: '2.10.0',
-  sub: 'Simpler, safer and more accurate pay',
+  version: '2.11.0',
+  sub: 'Cleaner and quicker',
   items: [
-    ['Easier to use', 'ok', 'New bottom bar: Home · Shifts · + · Money · Payslip. Settings moved to the gear at the top. Rarely used options are tucked under "Advanced" and "Late, undertime & break time".'],
-    ['Pay you can trust', 'ok', 'Home now shows pay you have EARNED (planned shifts shown separately). Overtime, night diff and holiday premium appear as separate payslip lines. Second jobs keep their own OT and night-diff rules.'],
-    ['Holidays', '', 'Add your city/provincial holidays. Holy Week is now computed for every year, and the holiday list updates itself online. Unworked regular holiday pay can be added with one tap.'],
-    ['Safer data', '', 'The backup in your Documents folder is now encrypted with your passphrase. Damaged saved data no longer stops the app from opening. 20+ fixes, including night diff resetting to 0% and paid bills coming back after restore.']
+    ['Less to read', 'ok', 'Shorter labels everywhere. No more jargon.'],
+    ['Fixed rings', 'ok', 'Numbers no longer overlap the circles.'],
+    ['Quick setup', '', 'New users answer 3 questions and start.'],
+    ['Share & privacy', '', 'Share the app with friends. See exactly what stays on your phone.']
   ]
 };
 
 const isDesktopLayout = () => window.innerWidth >= 1024;
 const TOUR = [
-  { view: 'home', t: 'Welcome to SweldoPulse 2.10', b: 'Log shifts, see your take-home pay and check your payslip. Here is a 30-second tour.' },
-  { view: 'settings', sel: '#set-payroll-card', t: '1 · Work profile & PH wage rules', b: 'Pick your work situation (Working Student, Full-Time, BPO, Weekly, or Freelance), choose your 2026 DOLE regional wage or custom rate, and tune Pre-Holiday 1.3×, Night Diff, and OT rules.' },
-  { view: 'home', sel: () => isDesktopLayout() ? '#sb-add-btn' : '.fab', t: '2 · Log shifts, side gigs & overlap guard', b: 'Tap + to log hourly shifts or timed side gigs. Overlapping hours are caught automatically so duplicate duties never inflate your pay.' },
-  { view: 'home', sel: '#hero', t: '3 · Sibling Payroll & Side Gigs accounts', b: 'Switch between Payroll and Side Gigs via the top account tabs or swipe (side-by-side on PC/tablet). Drag or hover over either sparkline to inspect daily running earnings.' },
-  { view: 'shifts', sel: '#cal-toggle', t: '4 · Calendar & Smart Importer', b: 'Toggle the monthly calendar to inspect shifts by day, or tap the menu (⋯) to bulk-log a week or paste crew schedules with automatic holiday & pre-holiday detection.' },
-  { view: 'budget', sel: '#bud-tabs', t: '5 · Budget, Dues & Vaults', b: 'Track Needs/Wants spending, recurring bills, PayLater/Utang (with partial payments), and Savings Vaults — powered by your combined Payroll + Side Gigs earnings.' },
-  { view: 'deductions', sel: '#recon-card', t: '6 · Payslip & Actual Pay Check', b: 'Compare your employer payout against SweldoPulse estimates. Entering Actual Pay automatically locks the cutoff snapshot so future rate edits never alter past slips.' },
-  { view: 'settings', sel: '#lock-main-btn', t: '7 · Security, Backups & Real-Time Updates', b: 'Enable PIN/Fingerprint lock with a screen-lock-gated Screenshots toggle, export encrypted .spbackup files, and stay automatically notified of new updates.' },
-  { final: true, view: 'home', t: "You're ready to go", b: 'Replay this tour or check release notes anytime from Settings or the sidebar.' }
+  { view: 'home', t: 'Welcome!', b: 'See your real take-home pay in seconds.' },
+  { view: 'home', sel: () => isDesktopLayout() ? '#sb-add-btn' : '.fab', t: 'Log a shift', b: 'Tap + after each shift. That’s it.' },
+  { view: 'home', sel: '#hero', t: 'Your pay', b: 'After SSS, PhilHealth, Pag-IBIG and tax. Tap it for your payslip.' },
+  { view: 'budget', sel: '#bud-tabs', t: 'Money', b: 'Budget your pay. Track bills, utang and savings.' },
+  { view: 'settings', sel: '#set-payroll-card', t: 'Your rate', b: 'Change your rate and cutoff here anytime.' },
+  { final: true, view: 'home', t: 'You’re all set', b: 'Tap + to log your first shift.' }
 ];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 function startTour() { tourIdx = 0; $('tour').classList.add('on'); showTour(0); }
@@ -4967,7 +5045,7 @@ function renderCashflow(startCash) {
   events.sort((a, b) => a.dn - b.dn || b.amt - a.amt);
   if (!events.length) {
     setText(badge, 'All clear'); badge.className = 'chip ok num';
-    setText(sub, `Current pool: ${money(startCash)} · no upcoming bills or dues in 30d`);
+    setText(sub, 'Nothing due in 30 days');
     setHTML(listEl, '<p class="note" style="padding:10px 0 2px">Add recurring bills, PayLater dues, or pending side-gig payout dates to project your cash balance ahead of payday.</p>');
     return;
   }
@@ -4983,7 +5061,7 @@ function renderCashflow(startCash) {
       `<div style="text-align:right"><b class="num ${ev.amt >= 0 ? 'pos-ok' : 'neg'}">${amtTxt}</b><p class="cf-bal num${bal < 0 ? ' short' : ''}">Bal ${money(bal)}</p></div></div>`;
   }).join('');
   setHTML(listEl, rowsHtml);
-  setText(sub, `${events.length} upcoming item${events.length === 1 ? '' : 's'} · projected end ${money(bal)}`);
+  setText(sub, `${events.length} item${events.length === 1 ? '' : 's'} · ${money(bal)} after`);
   if (minBal < 0) {
     setText(badge, settings.hide ? 'Shortfall' : `Short ${peso(Math.abs(minBal))}`); badge.className = 'chip bad num';
   } else {
@@ -5124,7 +5202,7 @@ async function hydrateFromIDB() {
     toast(damaged ? 'Damaged data was repaired from your on-device copy ✓' : 'Restored data safely from IndexedDB ✓');
   } else if (_recoveredKeys.length) {
     _recoveredKeys = [];
-    toast('Some saved data was damaged and set aside. Restore a backup in Settings → Backup.', { label: 'Open', fn: () => { go('settings'); openBackup('restore'); } });
+    toast('Some data was damaged. Restore a backup.', { label: 'Open', fn: () => { go('settings'); openBackup('restore'); } });
   }
   updateIdbStatus();
 }
@@ -5438,13 +5516,13 @@ function updateSettingsSummaries() {
   const profLbl = (WORK_PROFILES[settings.workProfile] && WORK_PROFILES[settings.workProfile].label.split(' ')[0]) || 'Custom';
   setText($('set-hero-title'), `${job ? job.name : 'Main job'} · ${peso(settings.hourlyRate)}/hr`);
   setText($('set-hero-sub'), `${schMap[settings.schedule] || 'Semi-monthly'} · ${profLbl} · ${settings.mwe ? 'MWE' : 'TRAIN'}`);
-  setText($('sg-payroll-sum'), `${peso(settings.hourlyRate)}/hr · ${schMap[settings.schedule] || 'Semi'} · ${settings.autoDeduct ? (settings.deductMode === 'first' ? '1st-cutoff stat' : settings.deductMode) : 'Manual ded.'}`);
+  setText($('sg-payroll-sum'), `${peso(settings.hourlyRate)}/hr · ${schMap[settings.schedule] || 'Semi'}`);
   const alertsOn = (settings.notifEnabled ? 1 : 0) + (settings.dueNotifEnabled !== false ? 1 : 0) + (settings.planNudgeEnabled !== false ? 1 : 0);
-  setText($('sg-budget-sum'), `${settings.budgetNeeds}/${settings.budgetWants}/${settings.budgetSavings} split · ${alertsOn} alert${alertsOn === 1 ? '' : 's'} on`);
+  setText($('sg-budget-sum'), `${settings.budgetNeeds}/${settings.budgetWants}/${settings.budgetSavings} · ${alertsOn} reminder${alertsOn === 1 ? '' : 's'}`);
   const cap = s => s ? s[0].toUpperCase() + s.slice(1) : '';
-  setText($('sg-app-sum'), `${cap(settings.themeMode || 'system')} · ${cap(settings.cardStyle || 'surface')} · ${cap(settings.accentTheme || 'indigo')}${settings.celebrationFx !== false ? ' · FX on' : ''}`);
+  setText($('sg-app-sum'), `${cap(settings.themeMode || 'system')} theme`);
   const c = lockCfg();
-  setText($('sg-sec-sum'), c ? `PIN on${c.fp ? ' · Biometrics' : ''}${settings.allowScreenshots ? ' · Screenshots on' : ''}` : 'PIN lock off');
+  setText($('sg-sec-sum'), c ? `PIN on${c.fp ? ' · Biometrics' : ''}${settings.allowScreenshots ? ' · Screenshots on' : ''}` : 'PIN off');
 }
 function onSetStatutoryChange() {
   if ($('set-autoded')) settings.autoDeduct = $('set-autoded').checked;
