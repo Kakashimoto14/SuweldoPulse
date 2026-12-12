@@ -493,5 +493,17 @@ test('HR: Rest-day shifts are named on the payslip, not hidden as "special day"'
   assert.ok(html.includes('value="1.30r"'));
 });
 
+
+test('Public launch: quick setup, privacy sheet, share bridge and no text drawn on ring strokes', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const mj = fs.readFileSync(path.join(ROOT, 'android/java/com/kakashimoto14/sweldopulse/MainActivity.java'), 'utf8');
+  const css = fs.readFileSync(path.join(ROOT, 'app.css'), 'utf8');
+  ['id="setup-sheet"', 'id="privacy-sheet"', 'id="su-rate"', 'onclick="shareApp()"'].forEach(x => assert.ok(html.includes(x), x));
+  assert.ok(mj.includes('public boolean shareText('));
+  assert.ok(/\.ring \.tx small\{display:none\}/.test(css));
+  assert.ok(fs.existsSync(path.join(ROOT, 'privacy.html')));
+  assert.ok(appCode.includes('const APP_LINKS = {'));
+});
+
 console.log(`\nAll ${passed} SweldoPulse QA tests finished.`);
 if (process.exitCode) process.exit(process.exitCode);

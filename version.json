@@ -1,7 +1,7 @@
 {
-  "version": "2.10.0",
+  "version": "2.11.0",
   "apkUrl": "https://github.com/Kakashimoto14/SuweldoPulse/releases/latest",
-  "apkName": "SweldoPulse-v2.10.0.apk",
+  "apkName": "SweldoPulse-v2.11.0.apk",
   "apkSize": "Latest Build",
-  "notes": "SweldoPulse 2.10.0: simpler navigation (Home, Shifts, Money, Payslip; Settings in the top gear), earned vs planned pay on Home, per-job overtime and night-diff rules, separate OT / premium / holiday pay lines, local holidays editor with auto-updating holiday list, encrypted Documents backup, and 20+ bug fixes."
+  "notes": "SweldoPulse 2.11.0: shorter, jargon-free text, fixed text overlapping the rings, 3-question setup for new users, share app and privacy page."
 }
