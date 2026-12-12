@@ -2,19 +2,16 @@
 
 ## 1. Before you post (10 minutes)
 
-1. In `app.js`, fill in `APP_LINKS` near the "Going public" comment:
-   ```js
-   const APP_LINKS = { site: 'https://YOUR-SITE.vercel.app', support: 'https://ko-fi.com/YOURNAME' };
-   ```
+1. `APP_LINKS.site` is already set to `https://suweldopulse.vercel.app`. For tips, add your GCash/Maya QR as `support-qr.png` (see `docs/LAUNCH_KIT.md`). You can also set `support` to a Ko-fi link and `feedback` to your Messenger link.
    - `site` is the link that **Share app** sends.
-   - `support` turns on the **Support ☕** button in Settings, plus a one-time thank-you message after a user has logged 20 shifts. Leave it empty to hide both.
+   - `support` turns on the **Support ☕** button in Settings, plus a one-time thank-you message after a user has logged 20 shifts. Hidden while it is empty and there is no QR.
 2. In Vercel, open **Project → Analytics** and turn on **Web Analytics**. This counts web visitors with no cookies.
 3. Put your keystore's SHA-256 fingerprint in `.well-known/assetlinks.json`. The CI build prints it.
 4. Push and tag a release (see `BUILD_APK.md`).
 5. When you post, link to both:
-   - the **web app** (`https://YOUR-SITE.vercel.app`), which opens instantly with nothing to install
+   - the **web app** (`https://suweldopulse.vercel.app`), which opens instantly with nothing to install
    - the **APK** (`https://github.com/Kakashimoto14/SuweldoPulse/releases/latest`)
-   - Also link `https://YOUR-SITE.vercel.app/privacy.html`. People trust an app more when they can read its privacy promise.
+   - Also link `https://suweldopulse.vercel.app/privacy.html`. People trust an app more when they can read its privacy promise.
 
 ## 2. Counting your users
 

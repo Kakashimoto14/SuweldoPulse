@@ -1,4 +1,4 @@
-const APP_VERSION = '2.11.0';
+const APP_VERSION = '2.12.0';
 const DEFAULT_REPO = 'Kakashimoto14/SuweldoPulse';
 const SHIFTS_KEY = 'sweldo_pulse_shifts_v2', SETTINGS_KEY = 'sweldo_pulse_settings_v2', GIGS_KEY = 'sweldo_pulse_gigs_v1', EXP_KEY = 'sweldo_pulse_expenses_v1', DEBTS_KEY = 'sweldo_pulse_debts_v1', LOCK_KEY = 'sweldo_pulse_lock_v1', BK_KEY = 'sweldo_pulse_last_backup', TOUR_KEY = 'sweldo_pulse_tour_done_v1';
 const $ = id => document.getElementById(id), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -3496,10 +3496,12 @@ function checkReminder() {
 /* ---- updates (in-app auto-downloader + 4-layer verification) ---- */
 const semver = (a, b) => { const x = String(a).replace(/^v/i, '').split('.').map(n => +n || 0), y = String(b).replace(/^v/i, '').split('.').map(n => +n || 0); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; };
 /* ---- Going public: fill these in before you share the app ----
-   site:    your public web link (e.g. https://sweldopulse.vercel.app). Used by "Share app".
+   site:    your public web link (set to your Vercel site). Used by "Share app".
    support: a tip page (Ko-fi, Buy Me a Coffee, or a page with your GCash/Maya QR).
-            The "Support" button stays hidden while this is empty. */
-const APP_LINKS = { site: '', support: '' };
+            The "Support" button stays hidden while this is empty and there is no QR.
+   feedback: where "Report a problem" goes (e.g. https://m.me/YourPage). Empty = a GitHub issue form.
+   GCash/Maya: add your QR image as support-qr.png in the repo root. The Support button appears by itself. */
+const APP_LINKS = { site: 'https://suweldopulse.vercel.app', support: '', feedback: '' };
 const isWebHost = () => !window.AndroidBridge && location.protocol === 'https:' && !/^(localhost|127\.|appassets\.)/.test(location.hostname);
 const appShareUrl = () => APP_LINKS.site || (isWebHost() ? location.origin : `https://github.com/${repoName()}/releases/latest`);
 async function shareApp() {
@@ -3508,7 +3510,45 @@ async function shareApp() {
   if (navigator.share) { try { await navigator.share({ title: 'SweldoPulse', text, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
   try { await navigator.clipboard.writeText(text); toast('Link copied'); } catch (e) { toast(url); }
 }
-function openSupport() { if (APP_LINKS.support) window.open(APP_LINKS.support, '_blank', 'noopener'); }
+function openLink(url) {
+  if (!/^https:\/\//i.test(url || '')) return;
+  if (window.AndroidBridge && typeof AndroidBridge.openUrl === 'function') { try { if (AndroidBridge.openUrl(url)) return; } catch (e) {} }
+  window.open(url, '_blank', 'noopener');
+}
+// GCash/Maya QR shipped with the app (support-qr.png). Probed once; the Support button shows only if it exists.
+let _supportQr = false;
+const supportOn = () => _supportQr || !!APP_LINKS.support;
+function syncSupportBtn() { const sb = $('support-btn'); if (sb) sb.classList.toggle('hidden', !supportOn()); }
+function probeSupportQr() {
+  const im = new Image();
+  im.onload = () => { _supportQr = im.naturalWidth > 0; syncSupportBtn(); };
+  im.onerror = () => { _supportQr = false; syncSupportBtn(); };
+  im.src = 'support-qr.png';
+}
+function openSupport() {
+  if (!_supportQr) return openLink(APP_LINKS.support);
+  const img = $('support-qr-img'); if (img && !img.src) img.src = 'support-qr.png';
+  const o = $('support-other'); if (o) { o.classList.toggle('hidden', !APP_LINKS.support); if (o.parentElement) o.parentElement.style.gridTemplateColumns = APP_LINKS.support ? '' : '1fr'; }
+  openSheet('support-sheet');
+}
+async function saveSupportQr() {
+  const img = $('support-qr-img'); if (!img || !img.naturalWidth) return;
+  const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
+  c.getContext('2d').drawImage(img, 0, 0);
+  const name = 'SweldoPulse-support-QR.png';
+  if (window.AndroidBridge && typeof AndroidBridge.saveImage === 'function') { toast(AndroidBridge.saveImage(c.toDataURL('image/png'), name) ? 'QR saved to Pictures' : 'Could not save. Take a screenshot instead.'); return; }
+  const a = document.createElement('a'); a.href = 'support-qr.png'; a.download = name; document.body.appendChild(a); a.click(); a.remove(); toast('QR saved');
+}
+// Feedback: no pay data is ever included, only version and device basics.
+function reportProblem() {
+  const info = `SweldoPulse ${APP_VERSION} · ${window.AndroidBridge ? 'Android app' : 'Web'} · screen ${innerWidth}×${innerHeight} · cutoff ${settings.schedule} · ${settings.workProfile}`;
+  if (APP_LINKS.feedback) {
+    copyText(info).then(okc => toast(okc ? 'App details copied. Paste them in your message.' : 'Tell us your app version: ' + APP_VERSION));
+    return openLink(APP_LINKS.feedback);
+  }
+  const body = `**What happened?**\n\n\n**What did you expect?**\n\n\n**Steps**\n1. \n\n---\n${info}`;
+  openLink(`https://github.com/${repoName()}/issues/new?title=${encodeURIComponent('Problem: ')}&body=${encodeURIComponent(body)}`);
+}
 // Anonymous visit counts for the WEB version only (Vercel Web Analytics: no cookies, no personal data).
 // Turn it on in Vercel → Project → Analytics. The Android app sends nothing.
 function initWebStats() {
@@ -3518,7 +3558,7 @@ function initWebStats() {
 }
 // One gentle, one-time thank-you after someone has clearly found the app useful.
 function maybeAskSupport() {
-  if (!APP_LINKS.support) return;
+  if (!supportOn()) return;
   try { if (localStorage.getItem('sp_support_asked')) return; } catch (e) { return; }
   if (shifts.filter(isShiftActive).length < 20) return;
   try { localStorage.setItem('sp_support_asked', '1'); } catch (e) {}
@@ -4666,7 +4706,7 @@ document.addEventListener('visibilitychange', () => {
 let splashDone = false, tourIdx = 0, tourBusy = false;
 function dismissSplash() { const el = $('sp-splash'); if (!el || splashDone) return; splashDone = true; try { sessionStorage.setItem('sp_splash_seen', '1'); } catch (e) {} el.classList.add('out'); setTimeout(() => { el.remove(); afterSplash(); }, 380); }
 function afterSplash() {
-  initWebStats(); { const sb = $('support-btn'); if (sb) sb.classList.toggle('hidden', !APP_LINKS.support); }
+  initWebStats(); syncSupportBtn(); probeSupportQr();
   try { if (localStorage.getItem(TOUR_KEY)) setTimeout(maybeAskSupport, 4000); } catch (e) {}
   let first = false; try { first = !localStorage.getItem(TOUR_KEY) && !shifts.length; } catch (e) {} if (first && !lockVisible()) openSetup(); }
 /* ---- First-run setup: 3 questions, then straight to logging ---- */
@@ -4724,13 +4764,12 @@ function initBrand() {
   setTimeout(dismissSplash, matchMedia('(prefers-reduced-motion: reduce)').matches ? 500 : 1300);
 }
 const RELEASE_NOTES = {
-  version: '2.11.0',
-  sub: 'Cleaner and quicker',
+  version: '2.12.0',
+  sub: 'Easier to reach us',
   items: [
-    ['Less to read', 'ok', 'Shorter labels everywhere. No more jargon.'],
-    ['Fixed rings', 'ok', 'Numbers no longer overlap the circles.'],
-    ['Quick setup', '', 'New users answer 3 questions and start.'],
-    ['Share & privacy', '', 'Share the app with friends. See exactly what stays on your phone.']
+    ['Report a problem', 'ok', 'Settings → App & updates. One tap to tell us what went wrong.'],
+    ['Support', '', 'Like the app? You can now send a small tip with GCash or Maya.'],
+    ['Links open properly', '', 'Outside links now open in your browser.']
   ]
 };
 

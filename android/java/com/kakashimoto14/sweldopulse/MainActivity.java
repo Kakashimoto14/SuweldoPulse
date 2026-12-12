@@ -1216,6 +1216,18 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public boolean openUrl(String url) {
+            try {
+                final Uri u = Uri.parse(url == null ? "" : url);
+                if (!"https".equalsIgnoreCase(u.getScheme()) || u.getHost() == null) return false;
+                runOnUiThread(new Runnable() {
+                    public void run() { try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (Exception e) { } }
+                });
+                return true;
+            } catch (Exception e) { return false; }
+        }
+
+        @JavascriptInterface
         public boolean shareText(final String text) {
             if (text == null || text.length() == 0 || text.length() > 2000) return false;
             runOnUiThread(new Runnable() {

@@ -505,5 +505,16 @@ test('Public launch: quick setup, privacy sheet, share bridge and no text drawn 
   assert.ok(appCode.includes('const APP_LINKS = {'));
 });
 
+test('Support & feedback: QR-driven support sheet, report button, safe link opener', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const mj = fs.readFileSync(path.join(ROOT, 'android/java/com/kakashimoto14/sweldopulse/MainActivity.java'), 'utf8');
+  const sh = fs.readFileSync(path.join(ROOT, 'scripts/build_apk.sh'), 'utf8');
+  ['id="support-sheet"', 'onclick="reportProblem()"', 'id="support-btn"'].forEach(x => assert.ok(html.includes(x), x));
+  assert.ok(/id="support-btn"[^>]*class="[^"]*hidden|class="[^"]*hidden[^"]*" id="support-btn"/.test(html), 'support hidden by default');
+  assert.ok(mj.includes('public boolean openUrl(') && mj.includes('"https".equalsIgnoreCase(u.getScheme())'));
+  assert.ok(sh.includes('support-qr.png'));
+  assert.ok(fs.existsSync(path.join(ROOT, 'support.html')));
+});
+
 console.log(`\nAll ${passed} SweldoPulse QA tests finished.`);
 if (process.exitCode) process.exit(process.exitCode);

@@ -11,6 +11,7 @@ B=build; rm -rf "$B"; mkdir -p "$B/assets/fonts" "$B/gen" "$B/classes"
 
 cp index.html app.css app.js manifest.json version.json icon.svg icon-maskable.svg icon-192.png icon-512.png "$B/assets/"
 cp fonts/*.woff2 "$B/assets/fonts/"
+if [ -f support-qr.png ]; then cp support-qr.png "$B/assets/"; fi
 
 SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
 if [ -z "$SDK_ROOT" ] && [ -d "/usr/local/lib/android/sdk" ]; then SDK_ROOT="/usr/local/lib/android/sdk"; fi
