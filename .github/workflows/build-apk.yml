@@ -80,6 +80,7 @@ jobs:
             exit 1
           fi
           ls -la "SweldoPulse-v$VER.apk"
+          cp "SweldoPulse-v$VER.apk" SweldoPulse.apk
 
       - name: Verify signing certificate
         env:
@@ -105,4 +106,6 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: "${{ steps.apk.outputs.path }}"
+          files: |
+            ${{ steps.apk.outputs.path }}
+            SweldoPulse.apk

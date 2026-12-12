@@ -516,5 +516,27 @@ test('Support & feedback: QR-driven support sheet, report button, safe link open
   assert.ok(fs.existsSync(path.join(ROOT, 'support.html')));
 });
 
+test('Install & sharing: one-tap install, direct APK link, link preview', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const mf = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
+  const vj = JSON.parse(fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8'));
+  const wf = fs.readFileSync(path.join(ROOT, '.github/workflows/build-apk.yml'), 'utf8');
+  ['id="install-banner"', 'id="install-btn"', 'id="install-sheet"', 'id="ih-inapp"', 'id="ih-ios"'].forEach(x => assert.ok(html.includes(x), x));
+  assert.ok(appCode.includes("addEventListener('beforeinstallprompt'") && appCode.includes('e.preventDefault()'));
+  assert.ok(appCode.includes("addEventListener('appinstalled'"));
+  assert.ok(/const installOffer = \(\) => !window\.AndroidBridge && !isStandalone\(\)/.test(appCode), 'never offered inside the Android app or once installed');
+  // Updater must keep picking the versioned APK even though releases also carry SweldoPulse.apk.
+  assert.ok(appCode.includes("apks.find(a => /-v?\\d/i.test(a.name)) || apks[0]"));
+  const red = (vj.redirects || []).find(r => r.source === '/android');
+  assert.ok(red && /releases\/latest\/download\/SweldoPulse\.apk$/.test(red.destination));
+  assert.ok(wf.includes('cp "SweldoPulse-v$VER.apk" SweldoPulse.apk') && /files: \|[\s\S]*SweldoPulse\.apk/.test(wf));
+  // Social preview: absolute image URL that exists in the repo.
+  const og = (html.match(/property="og:image" content="([^"]+)"/) || [])[1] || '';
+  assert.ok(/^https:\/\/[^/]+\/og-image\.png$/.test(og), og);
+  assert.ok(fs.existsSync(path.join(ROOT, 'og-image.png')));
+  (mf.screenshots || []).forEach(s => assert.ok(fs.existsSync(path.join(ROOT, s.src)), s.src));
+  assert.ok(mf.description.length <= 100);
+});
+
 console.log(`\nAll ${passed} SweldoPulse QA tests finished.`);
 if (process.exitCode) process.exit(process.exitCode);

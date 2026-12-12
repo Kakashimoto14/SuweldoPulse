@@ -16,12 +16,12 @@ Copy, paste, post. Replace `[...]` parts first.
 > ✅ Budget, bills, utang tracker
 > ✅ **Walang sign-up. Data stays on your phone.**
 >
-> 📱 Use it now (no install): https://suweldopulse.vercel.app
-> 🤖 Android APK: https://github.com/Kakashimoto14/SuweldoPulse/releases/latest
+> 📱 Open + tap **Install** (Android & iPhone): https://suweldopulse.vercel.app
+> 🤖 Android app file (direct download): https://suweldopulse.vercel.app/android
 >
 > Tested against real payslips. If may mali, comment lang. Aayusin ko agad 🙏
 >
-> [Photo: app screenshot beside your real payslip, names and IDs blurred]
+> [Photo: promo/post-square.jpg, or the app beside your real payslip with names and IDs blurred]
 
 **Tips**
 - Post the payslip-vs-app photo. Proof beats features.

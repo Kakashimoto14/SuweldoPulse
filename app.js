@@ -1,4 +1,4 @@
-const APP_VERSION = '2.12.0';
+const APP_VERSION = '2.13.0';
 const DEFAULT_REPO = 'Kakashimoto14/SuweldoPulse';
 const SHIFTS_KEY = 'sweldo_pulse_shifts_v2', SETTINGS_KEY = 'sweldo_pulse_settings_v2', GIGS_KEY = 'sweldo_pulse_gigs_v1', EXP_KEY = 'sweldo_pulse_expenses_v1', DEBTS_KEY = 'sweldo_pulse_debts_v1', LOCK_KEY = 'sweldo_pulse_lock_v1', BK_KEY = 'sweldo_pulse_last_backup', TOUR_KEY = 'sweldo_pulse_tour_done_v1';
 const $ = id => document.getElementById(id), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -3502,6 +3502,8 @@ const semver = (a, b) => { const x = String(a).replace(/^v/i, '').split('.').map
    feedback: where "Report a problem" goes (e.g. https://m.me/YourPage). Empty = a GitHub issue form.
    GCash/Maya: add your QR image as support-qr.png in the repo root. The Support button appears by itself. */
 const APP_LINKS = { site: 'https://suweldopulse.vercel.app', support: '', feedback: '' };
+// Direct Android download (no GitHub page): vercel.json sends /android to the latest release's SweldoPulse.apk.
+const apkDirectUrl = () => { const base = APP_LINKS.site || (isWebHost() ? location.origin : ''); return base ? `${base}/android` : `https://github.com/${repoName()}/releases/latest/download/SweldoPulse.apk`; };
 const isWebHost = () => !window.AndroidBridge && location.protocol === 'https:' && !/^(localhost|127\.|appassets\.)/.test(location.hostname);
 const appShareUrl = () => APP_LINKS.site || (isWebHost() ? location.origin : `https://github.com/${repoName()}/releases/latest`);
 async function shareApp() {
@@ -3556,6 +3558,44 @@ function initWebStats() {
   const s = document.createElement('script'); s.id = 'vstats'; s.defer = true; s.src = '/_vercel/insights/script.js'; document.head.appendChild(s);
   const pw = $('priv-web'); if (pw) pw.classList.remove('hidden');
 }
+/* ---- Install app (web version) ----
+   Chrome/Edge/Samsung: one tap via the browser's own install prompt.
+   iPhone/iPad: Share → Add to Home Screen (Apple allows no button).
+   Facebook/Messenger/Instagram/TikTok built-in browsers cannot install: we ask to open it in Chrome/Safari. */
+let _bip = null, _installed = false;
+const INSTALL_HIDE_KEY = 'sp_install_hide';
+const isStandalone = () => { try { return matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: minimal-ui)').matches || navigator.standalone === true; } catch (e) { return false; } };
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isInAppBrowser = () => /FBAN|FBAV|FB_IAB|FBIOS|Messenger|Instagram|Line\/|TikTok|musical_ly|BytedanceWebview/i.test(navigator.userAgent);
+const isAndroidWeb = () => /android/i.test(navigator.userAgent) && !window.AndroidBridge;
+const installOffer = () => !window.AndroidBridge && !isStandalone() && !_installed;
+function installBannerHidden() { try { const t = +localStorage.getItem(INSTALL_HIDE_KEY) || 0; return t && Date.now() - t < 14 * 864e5; } catch (e) { return false; } }
+function syncInstallUi() {
+  const offer = installOffer(), easy = !!_bip || isIOS() || isInAppBrowser() || isAndroidWeb();
+  let setupDone = false; try { setupDone = !!localStorage.getItem(TOUR_KEY); } catch (e) {}
+  const b = $('install-banner'); if (b) b.classList.toggle('hidden', !(offer && easy && setupDone && !installBannerHidden()));
+  const sb = $('install-btn'); if (sb) sb.classList.toggle('hidden', !offer);
+  const bs = $('ib-sub'); if (bs) setText(bs, isInAppBrowser() ? 'Open in Chrome or Safari to install' : 'Free. Works offline.');
+}
+function hideInstallBanner() { try { localStorage.setItem(INSTALL_HIDE_KEY, String(Date.now())); } catch (e) {} syncInstallUi(); }
+async function installApp() {
+  if (_bip) {
+    const ev = _bip; _bip = null;
+    try { await ev.prompt(); const ch = await ev.userChoice; if (ch && ch.outcome === 'accepted') { _installed = true; toast('Installing… Open it from your home screen.'); } } catch (e) { openInstallHelp(); }
+    syncInstallUi(); return;
+  }
+  openInstallHelp();
+}
+function openInstallHelp() {
+  const ios = isIOS(), inapp = isInAppBrowser();
+  const show = (id, on) => { const el = $(id); if (el) el.classList.toggle('hidden', !on); };
+  show('ih-inapp', inapp); show('ih-ios', ios && !inapp); show('ih-other', !ios && !inapp); show('ih-apk', !ios);
+  openSheet('install-sheet');
+}
+function getApk() { openLink(apkDirectUrl()); toast('Downloading… Open the file when done.'); }
+async function copyAppLink() { const ok = await copyText(appShareUrl()); toast(ok ? 'Link copied. Paste it in Chrome or Safari.' : appShareUrl()); }
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); _bip = e; syncInstallUi(); });
+window.addEventListener('appinstalled', () => { _bip = null; _installed = true; syncInstallUi(); closeSheet('install-sheet'); toast('Installed. Find SweldoPulse on your home screen.'); });
 // One gentle, one-time thank-you after someone has clearly found the app useful.
 function maybeAskSupport() {
   if (!supportOn()) return;
@@ -3597,7 +3637,8 @@ async function ghGet(url, ms = 9000, extraHeaders = null) {
   finally { clearTimeout(t); }
 }
 const parseRelease = j => {
-  const apk = (j.assets || []).find(a => /\.apk$/i.test(a.name || '') && a.browser_download_url);
+  const apks = (j.assets || []).filter(a => /\.apk$/i.test(a.name || '') && a.browser_download_url);
+  const apk = apks.find(a => /-v?\d/i.test(a.name)) || apks[0];
   return {
     v: j.tag_name || j.name || '',
     notes: j.body || '',
@@ -4706,7 +4747,7 @@ document.addEventListener('visibilitychange', () => {
 let splashDone = false, tourIdx = 0, tourBusy = false;
 function dismissSplash() { const el = $('sp-splash'); if (!el || splashDone) return; splashDone = true; try { sessionStorage.setItem('sp_splash_seen', '1'); } catch (e) {} el.classList.add('out'); setTimeout(() => { el.remove(); afterSplash(); }, 380); }
 function afterSplash() {
-  initWebStats(); syncSupportBtn(); probeSupportQr();
+  initWebStats(); syncSupportBtn(); probeSupportQr(); syncInstallUi();
   try { if (localStorage.getItem(TOUR_KEY)) setTimeout(maybeAskSupport, 4000); } catch (e) {}
   let first = false; try { first = !localStorage.getItem(TOUR_KEY) && !shifts.length; } catch (e) {} if (first && !lockVisible()) openSetup(); }
 /* ---- First-run setup: 3 questions, then straight to logging ---- */
@@ -4737,7 +4778,7 @@ function suMatch() {
 function suRateInput() { const sel = $('su-area'), cur = sel.value, m = suMatch(); sel.value = m && PH_WAGE_PRESETS[cur] && suMatchOf(cur) ? cur : (m || 'custom'); }
 const suMatchOf = k => { const v = parseFloat($('su-rate').value) || 0, p = PH_WAGE_PRESETS[k]; return !!p && Math.abs((_su.unit === 'day' ? p.daily : p.rate) - v) < 0.01; };
 function suProfileChange() { const p = WORK_PROFILES[$('su-profile').value]; if (p && p.schedule !== 'monthly') suSched(p.schedule); }
-function finishSetup(skip) {
+function finishSetup(skip) { setTimeout(syncInstallUi, 1500);
   if (!skip) {
     const v = Math.max(0, parseFloat($('su-rate').value) || 0), sel = $('su-area').value;
     const match = suMatchOf(sel) ? sel : suMatch();
@@ -4764,12 +4805,12 @@ function initBrand() {
   setTimeout(dismissSplash, matchMedia('(prefers-reduced-motion: reduce)').matches ? 500 : 1300);
 }
 const RELEASE_NOTES = {
-  version: '2.12.0',
-  sub: 'Easier to reach us',
+  version: '2.13.0',
+  sub: 'Easier to share',
   items: [
-    ['Report a problem', 'ok', 'Settings → App & updates. One tap to tell us what went wrong.'],
-    ['Support', '', 'Like the app? You can now send a small tip with GCash or Maya.'],
-    ['Links open properly', '', 'Outside links now open in your browser.']
+    ['Install in one tap', 'ok', 'Friends can install it from the website. No GitHub, no Play Store.'],
+    ['Nicer shared links', '', 'Links you share now show a preview picture.'],
+    ['Direct Android download', '', 'One link downloads the app file right away.']
   ]
 };
 
