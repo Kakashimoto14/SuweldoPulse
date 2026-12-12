@@ -106,7 +106,9 @@ const api = vm.runInContext(`({
   setSettings: patch => { Object.assign(settings, patch); dv++; _pm.clear(); _pdc.clear(); },
   setJobFilter, lockCutoffSnapshot,
   calcPay, totals, ndOverlapMin, holidayFor, nextDayMultFor, periodOf, periodData,
-  shiftsIn, estimateStatutory, computeSmart13th, parseScheduleText, resolveTimeRange, semver, sanitizeRestoredSettings
+  shiftsIn, estimateStatutory, computeSmart13th, parseScheduleText, resolveTimeRange, semver, sanitizeRestoredSettings,
+  recalcDay, getShifts: () => shifts, periodFromKey, normalizeCompactTimes, easterSunday, holyWeekFor, ndOptionValue,
+  unworkedRegularHolidays, suggestedHolidayPay, normalizeExpenses, readStoredJSON, dayTypeName, baseHolidayFor
 })`, ctx);
 
 let passed = 0;
@@ -214,8 +216,8 @@ test('PH_WAGE_PRESETS: NCR 2027, CALABARZON WO IVA-23, Ilocos, Bicol, SOCCSKSARG
   assert.strictEqual(api.PH_WAGE_PRESETS.r5_nonagri.daily, 480);
 });
 
-// 10. REAL PAYSLIP TEST #1: Aaron Nov 1-15, 2026 (Exact to the centavo: Net ₱3,862.15)
-test('Real Payslip Calibration: Aaron Nov 1-15 (41.79h reg + 12.47h special @ ₱73.75 -> Net ₱3,862.15)', () => {
+// 10. REAL PAYSLIP TEST #1: Crew A Nov 1-15, 2026 (Exact to the centavo: Net ₱3,862.15)
+test('Real Payslip Calibration: Crew A Nov 1-15 (41.79h reg + 12.47h special @ ₱73.75 -> Net ₱3,862.15)', () => {
   api.setJobFilter('all');
   api.setSettings({ schedule: 'semi', deductMode: 'first', autoDeduct: true, mwe: true, statMinGross: 2000, holidayExclBasic: true, cutoffData: {} });
   api.setShifts([
@@ -231,8 +233,8 @@ test('Real Payslip Calibration: Aaron Nov 1-15 (41.79h reg + 12.47h special @ �
   assert.strictEqual(D.net, 3862.15);
 });
 
-// 11. REAL PAYSLIP TEST #2: Aaron Oct 16-31 WITH Retro Pay ₱86.12 (Exact to the centavo: Gross ₱3,689.10, SSS ₱50, PI ₱69.92, Net ₱3,569.18!)
-test('Real Payslip Calibration: Aaron Oct 16-31 w/ ₱86.12 Retro Pay -> Net ₱3,569.18 exact + pairInfo audit', () => {
+// 11. REAL PAYSLIP TEST #2: Crew A Oct 16-31 WITH Retro Pay ₱86.12 (Exact to the centavo: Gross ₱3,689.10, SSS ₱50, PI ₱69.92, Net ₱3,569.18!)
+test('Real Payslip Calibration: Crew A Oct 16-31 w/ ₱86.12 Retro Pay -> Net ₱3,569.18 exact + pairInfo audit', () => {
   api.setJobFilter('all');
   api.setSettings({ schedule: 'semi', deductMode: 'first', autoDeduct: true, mwe: true, statMinGross: 2000, holidayExclBasic: true, cutoffData: { '2026-10-2': { retroPay: 86.12 } } });
   api.setShifts([
@@ -251,8 +253,8 @@ test('Real Payslip Calibration: Aaron Oct 16-31 w/ ₱86.12 Retro Pay -> Net ₱
   assert.strictEqual(D.d.est.pairInfo.firstSss, 250.00);
 });
 
-// 12. REAL PAYSLIP TEST #3: Lorraine Oct 16-31 Deferred SSS+PH & Pag-IBIG 1%->2% True-Up (₱79.59)
-test('Real Payslip Calibration: Lorraine Oct 16-31 deferred SSS/PH + Pag-IBIG 1%->2% true-up (₱79.59)', () => {
+// 12. REAL PAYSLIP TEST #3: Crew B Oct 16-31 Deferred SSS+PH & Pag-IBIG 1%->2% True-Up (₱79.59)
+test('Real Payslip Calibration: Crew B Oct 16-31 deferred SSS/PH + Pag-IBIG 1%->2% true-up (₱79.59)', () => {
   api.setJobFilter('all');
   api.setSettings({ schedule: 'semi', deductMode: 'first', autoDeduct: true, mwe: true, statMinGross: 2000, holidayExclBasic: true, cutoffData: {} });
   api.setShifts([
@@ -370,9 +372,125 @@ test('Android 16 MainActivity: setDecorFitsSystemWindows, WindowInsets, OnBackIn
 });
 
 // 22. Semver comparison
-test('semver: 2.9.1 > 2.9.0', () => {
-  assert.ok(api.semver('2.9.1', '2.9.0') > 0);
-  assert.strictEqual(api.semver('2.9.1', '2.9.1'), 0);
+test('semver: 2.10.0 > 2.9.1 (numeric, not text, compare)', () => {
+  assert.ok(api.semver('2.10.0', '2.9.1') > 0);
+  assert.ok(api.semver('2.9.1', '2.10.0') < 0);
+  assert.strictEqual(api.semver('2.10.0', '2.10.0'), 0);
+});
+
+
+// ---------------- v2.10 regression tests (one per fixed bug) ----------------
+test('B1: Night-diff select values always match a saved rate (0.1 -> "0.10", 0 -> "0.00")', () => {
+  assert.strictEqual(api.ndOptionValue(0.1), '0.10');
+  assert.strictEqual(api.ndOptionValue(0), '0.00');
+  assert.strictEqual(api.ndOptionValue(undefined), '0.10');
+  assert.strictEqual(api.ndOptionValue(0.2), '0.20');
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const sel = html.slice(html.indexOf('id="set-nd-rate"'), html.indexOf('</select>', html.indexOf('id="set-nd-rate"')));
+  ['0.00', '0.10', '0.20'].forEach(v => assert.ok(sel.includes(`value="${v}"`), 'missing option ' + v));
+});
+
+test('B2: Damaged saved JSON is set aside instead of crashing boot', () => {
+  ctx.localStorage.setItem('sp_test_bad', '{not json');
+  assert.strictEqual(api.readStoredJSON('sp_test_bad').val, null);
+  assert.strictEqual(ctx.localStorage.getItem('sp_test_bad'), null);
+  assert.strictEqual(ctx.localStorage.getItem('sp_corrupt_sp_test_bad'), '{not json');
+  ctx.localStorage.setItem('sp_test_ok', '[1,2]');
+  assert.deepStrictEqual(Array.from(api.readStoredJSON('sp_test_ok').val), [1, 2]);
+});
+
+test('B4: Overtime is counted per employer — 6h at Job A never pushes Job B into OT', () => {
+  api.setJobFilter('all');
+  api.setSettings({ schedule: 'semi', otThreshold: 8, ndRate: 0.10, activeJobId: 'job_a', jobs: [{ id: 'job_a', name: 'A', hourlyRate: 100 }, { id: 'job_b', name: 'B', hourlyRate: 100, otThreshold: 8, ndRate: 0.10 }] });
+  api.setShifts([
+    { id: 1, date: '2026-11-03', startTime: '06:00', endTime: '12:00', hourlyRate: 100, multiplier: 1, status: 'worked', jobId: 'job_a' },
+    { id: 2, date: '2026-11-03', startTime: '13:00', endTime: '18:00', hourlyRate: 100, multiplier: 1, status: 'worked', jobId: 'job_b' }
+  ]);
+  api.recalcDay('2026-11-03');
+  const b = api.getShifts().find(s => s.id === 2);
+  assert.strictEqual(b.reg, 5); assert.strictEqual(b.ot, 0); assert.strictEqual(b.gross, 500);
+  // Same employer: the 2nd shift does go into OT after 8h.
+  api.getShifts()[1].jobId = 'job_a'; api.recalcDay('2026-11-03');
+  assert.strictEqual(api.getShifts()[1].reg, 2); assert.strictEqual(api.getShifts()[1].ot, 3);
+});
+
+test('B4: A second job keeps its own night-diff rate', () => {
+  api.setSettings({ ndRate: 0.10, activeJobId: 'job_a', jobs: [{ id: 'job_a', name: 'A' }, { id: 'job_b', name: 'B', ndRate: 0.20, otThreshold: 8 }] });
+  api.setShifts([{ id: 1, date: '2026-11-04', startTime: '22:00', endTime: '02:00', hourlyRate: 100, multiplier: 1, status: 'worked', jobId: 'job_b' }]);
+  api.recalcDay('2026-11-04');
+  assert.strictEqual(api.getShifts()[0].ndPay, 80); // 4h × ₱100 × 20%
+  api.setSettings({ jobs: [], activeJobId: 'job_main' });
+});
+
+test('B5: Weekly cutoffs starting on the 10th/25th keep weekly labels', () => {
+  api.setSettings({ schedule: 'weekly' });
+  ['2026-05-25', '2026-08-10', '2027-01-25'].forEach(k => {
+    const P = api.periodFromKey(k);
+    assert.strictEqual(P.startStr, k);
+    assert.strictEqual(Math.round((P.end - P.start) / 864e5), 6);
+  });
+  api.setSettings({ schedule: 'semi' });
+});
+
+test('B6: Restoring a backup keeps bill IDs so paid bills stay paid', () => {
+  const clean = api.sanitizeRestoredSettings({ hourlyRate: 80, budgetBills: [{ id: 1717000000123, name: 'Rent', amount: 3000, due: 5 }], vaults: [{ id: 1717000000456, name: 'Fund', target: 1000, saved: 0 }] });
+  const bill = (clean.budgetBills || [])[0], vault = (clean.vaults || [])[0];
+  if (bill) assert.strictEqual(bill.id, 1717000000123);
+  if (vault) assert.strictEqual(vault.id, 1717000000456);
+  const ex = api.normalizeExpenses([{ id: 5, amount: 3000, cat: 'Bills', date: '2026-11-05', billId: '1717000000123' }]);
+  assert.strictEqual(ex[0].billId, 1717000000123);
+});
+
+test('B8: Importer reads compact times (1430-2230, 0600H-1400H, 6-2)', () => {
+  assert.ok(/14:30\s*-\s*22:30/.test(api.normalizeCompactTimes('Mon 1430-2230')));
+  assert.ok(/06:00\s*-\s*14:00/.test(api.normalizeCompactTimes('Tue 0600H-1400H')));
+  api.setShifts([]); api.setSettings({ schedule: 'semi', hourlyRate: 73.75 });
+  const rows = api.parseScheduleText('Mon 1430-2230\nTue 0600H-1400H');
+  assert.strictEqual(rows.length, 2);
+  assert.strictEqual(rows[0].start, '14:30'); assert.strictEqual(rows[0].end, '22:30');
+  assert.strictEqual(rows[1].start, '06:00'); assert.strictEqual(rows[1].end, '14:00');
+});
+
+test('B10: Holy Week is computed for any year (Easter 2026–2030)', () => {
+  const want = { 2026: '2026-04-05', 2027: '2027-03-28', 2028: '2028-04-16', 2029: '2029-04-01', 2030: '2030-04-21' };
+  Object.entries(want).forEach(([y, d]) => { const e = api.easterSunday(+y); assert.strictEqual(e.getFullYear() + '-' + String(e.getMonth() + 1).padStart(2, '0') + '-' + String(e.getDate()).padStart(2, '0'), d); });
+  const h = api.baseHolidayFor('2030-04-19'); // Good Friday 2030
+  assert.ok(h && h.mult >= 2, 'Good Friday 2030 should be a regular holiday');
+  assert.ok(h.estimated, 'years without a confirmed list are flagged estimated');
+});
+
+test('B11–B13: 24h duty, left-early minutes and break start time are paid right', () => {
+  api.setSettings({ ndRate: 0.10, otThreshold: 8 });
+  const full = api.calcPay({ start: '08:00', end: '08:00', mult: 1, rate: 100 });
+  assert.ok(full); assert.strictEqual(full.reg + full.ot, 24);
+  const early = api.calcPay({ start: '08:00', end: '17:00', mult: 1, rate: 100, brk: 60, earlyMin: 60 });
+  assert.strictEqual(early.reg, 7); assert.strictEqual(early.gross, 700);
+  // 18:00–03:00 has 5 ND hours (22:00–03:00). A 23:00 break removes one of them; a 19:00 break does not.
+  const b1 = api.calcPay({ start: '18:00', end: '03:00', mult: 1, rate: 100, brk: 60, brkStart: '23:00' });
+  const b2 = api.calcPay({ start: '18:00', end: '03:00', mult: 1, rate: 100, brk: 60, brkStart: '19:00' });
+  assert.strictEqual(b1.nd, 4); assert.strictEqual(b2.nd, 5);
+  assert.strictEqual(api.calcPay({ start: '25:00', end: '08:00', mult: 1, rate: 100 }), null);
+});
+
+test('HR: Unworked regular holiday pay is suggested from average daily hours', () => {
+  api.setJobFilter('all');
+  api.setSettings({ schedule: 'semi', hourlyRate: 100, customHolidays: [], cutoffData: {} });
+  api.setShifts([
+    { id: 1, date: '2026-12-21', startTime: '08:00', endTime: '14:00', hourlyRate: 100, multiplier: 1, reg: 6, ot: 0, nd: 0, ndPay: 0, gross: 600, status: 'worked', jobId: 'job_main' },
+    { id: 2, date: '2026-12-22', startTime: '08:00', endTime: '14:00', hourlyRate: 100, multiplier: 1, reg: 6, ot: 0, nd: 0, ndPay: 0, gross: 600, status: 'worked', jobId: 'job_main' }
+  ]);
+  const days = api.unworkedRegularHolidays('2026-12-2').map(x => x.date);
+  assert.ok(days.includes('2026-12-25') && days.includes('2026-12-30'));
+  const sg = api.suggestedHolidayPay('2026-12-2');
+  assert.strictEqual(sg.hours, 6);
+  assert.strictEqual(sg.amount, days.length * 6 * 100);
+});
+
+test('HR: Rest-day shifts are named on the payslip, not hidden as "special day"', () => {
+  assert.ok(/rest day/i.test(api.dayTypeName({ multiplier: 1.3, restDay: true })));
+  assert.ok(!/rest day/i.test(api.dayTypeName({ multiplier: 1.3, restDay: false })));
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  assert.ok(html.includes('value="1.30r"'));
 });
 
 console.log(`\nAll ${passed} SweldoPulse QA tests finished.`);

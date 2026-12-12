@@ -292,6 +292,126 @@ public class MainActivity extends Activity {
         }
     }
 
+    static final String AUTO_BK_INTERNAL = "SweldoPulse-auto-backup.json";
+    static final String LEGACY_PUBLIC_BK = "SweldoPulse-auto-backup.json";
+    static final String PUBLIC_BK = "SweldoPulse-backup-encrypted.spbackup";
+
+    static String readStream(InputStream is) throws java.io.IOException {
+        try {
+            ByteArrayOutputStream bos = new ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = is.read(buf)) != -1) bos.write(buf, 0, n);
+            return bos.toString("UTF-8");
+        } finally {
+            try { is.close(); } catch (Throwable ignored) { }
+        }
+    }
+
+    File legacyPublicFile(String name) {
+        File dir = getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS);
+        return dir == null ? null : new File(dir, name);
+    }
+
+    Uri findPublicDoc(String name) {
+        if (Build.VERSION.SDK_INT < 29) {
+            File f = legacyPublicFile(name);
+            return (f != null && f.isFile()) ? Uri.fromFile(f) : null;
+        }
+        Cursor cur = null;
+        try {
+            Uri filesUri = MediaStore.Files.getContentUri("external");
+            cur = getContentResolver().query(filesUri, new String[]{"_id"},
+                "_display_name=? AND relative_path LIKE ?", new String[]{name, "Documents/SweldoPulse%"}, null);
+            if (cur != null && cur.moveToFirst()) return Uri.withAppendedPath(filesUri, String.valueOf(cur.getLong(0)));
+        } catch (Throwable ignored) {
+        } finally {
+            if (cur != null) try { cur.close(); } catch (Throwable ignored) { }
+        }
+        return null;
+    }
+
+    String readPublicDoc(String name) {
+        try {
+            if (Build.VERSION.SDK_INT < 29) {
+                File f = legacyPublicFile(name);
+                return (f != null && f.isFile()) ? readStream(new FileInputStream(f)) : null;
+            }
+            Uri u = findPublicDoc(name);
+            if (u == null) return null;
+            InputStream is = getContentResolver().openInputStream(u);
+            return is == null ? null : readStream(is);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    boolean writePublicDoc(String name, String mime, byte[] data) {
+        if (Build.VERSION.SDK_INT < 29) {
+            try {
+                File f = legacyPublicFile(name);
+                if (f == null) return false;
+                File dir = f.getParentFile();
+                if (dir != null && !dir.exists()) dir.mkdirs();
+                FileOutputStream fos = new FileOutputStream(f);
+                fos.write(data);
+                fos.flush();
+                fos.close();
+                return true;
+            } catch (Throwable t) {
+                return false;
+            }
+        }
+        ContentResolver cr = getContentResolver();
+        OutputStream os = null;
+        try {
+            Uri existing = findPublicDoc(name);
+            if (existing != null) {
+                os = cr.openOutputStream(existing, "wt");
+                if (os == null) return false;
+                os.write(data);
+                os.flush();
+                return true;
+            }
+            ContentValues cv = new ContentValues();
+            cv.put("_display_name", name);
+            cv.put("mime_type", mime);
+            cv.put("relative_path", "Documents/SweldoPulse");
+            cv.put("is_pending", 1);
+            Uri uri = cr.insert(MediaStore.Files.getContentUri("external"), cv);
+            if (uri == null) return false;
+            os = cr.openOutputStream(uri);
+            boolean ok = false;
+            if (os != null) {
+                os.write(data);
+                os.flush();
+                ok = true;
+            }
+            ContentValues done = new ContentValues();
+            done.put("is_pending", 0);
+            cr.update(uri, done, null, null);
+            return ok;
+        } catch (Throwable t) {
+            return false;
+        } finally {
+            if (os != null) try { os.close(); } catch (Throwable ignored) { }
+        }
+    }
+
+    boolean deletePublicDoc(String name) {
+        try {
+            if (Build.VERSION.SDK_INT < 29) {
+                File f = legacyPublicFile(name);
+                return f != null && f.isFile() && f.delete();
+            }
+            Uri u = findPublicDoc(name);
+            return u != null && getContentResolver().delete(u, null, null) > 0;
+        } catch (Throwable t) {
+            // Files created by a previous install are not ours to delete on Android 11+.
+            return false;
+        }
+    }
+
     boolean external(Uri u) {
         if (u == null) return true;
         if (HOST.equals(u.getHost())) return false;
@@ -790,148 +910,67 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public boolean saveAutoBackup(String json) {
+            // Private rolling copy only (app-internal storage, invisible to other apps and USB).
             if (json == null || json.length() < 10) return false;
-            boolean ok = false;
-            byte[] data;
             try {
-                data = json.getBytes("UTF-8");
-            } catch (Throwable t) {
-                return false;
-            }
-            // Always save internal rolling mirror for instant 1-tap restore
-            try {
-                File f = new File(getFilesDir(), "SweldoPulse-auto-backup.json");
+                byte[] data = json.getBytes("UTF-8");
+                File f = new File(getFilesDir(), AUTO_BK_INTERNAL);
                 FileOutputStream fos = new FileOutputStream(f);
                 fos.write(data);
                 fos.flush();
                 fos.close();
-                ok = true;
-            } catch (Throwable ignored) { }
-
-            // Also persist to Documents/SweldoPulse on Android 10+ (survives uninstall, zero permissions)
-            if (Build.VERSION.SDK_INT >= 29) {
-                try {
-                    ContentResolver cr = getContentResolver();
-                    Uri filesUri = MediaStore.Files.getContentUri("external");
-                    String fileName = "SweldoPulse-auto-backup.json";
-                    Uri existing = null;
-                    Cursor cur = null;
-                    try {
-                        cur = cr.query(
-                            filesUri,
-                            new String[]{"_id"},
-                            "_display_name=? AND relative_path LIKE ?",
-                            new String[]{fileName, "Documents/SweldoPulse%"},
-                            null
-                        );
-                        if (cur != null && cur.moveToFirst()) {
-                            long id = cur.getLong(0);
-                            existing = Uri.withAppendedPath(filesUri, String.valueOf(id));
-                        }
-                    } catch (Throwable ignored) {
-                    } finally {
-                        if (cur != null) try { cur.close(); } catch (Throwable ignored) { }
-                    }
-                    if (existing != null) {
-                        OutputStream os = null;
-                        try {
-                            os = cr.openOutputStream(existing, "wt");
-                            if (os != null) {
-                                os.write(data);
-                                os.flush();
-                                ok = true;
-                            }
-                        } finally {
-                            if (os != null) try { os.close(); } catch (Throwable ignored) { }
-                        }
-                    } else {
-                        ContentValues cv = new ContentValues();
-                        cv.put("_display_name", fileName);
-                        cv.put("mime_type", "application/json");
-                        cv.put("relative_path", "Documents/SweldoPulse");
-                        cv.put("is_pending", 1);
-                        Uri uri = cr.insert(filesUri, cv);
-                        if (uri != null) {
-                            OutputStream os = null;
-                            try {
-                                os = cr.openOutputStream(uri);
-                                if (os != null) {
-                                    os.write(data);
-                                    os.flush();
-                                    ok = true;
-                                }
-                            } finally {
-                                if (os != null) try { os.close(); } catch (Throwable ignored) { }
-                            }
-                            ContentValues done = new ContentValues();
-                            done.put("is_pending", 0);
-                            cr.update(uri, done, null, null);
-                        }
-                    }
-                } catch (Throwable ignored) { }
-            } else {
-                try {
-                    File dir = getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS);
-                    if (dir != null) {
-                        if (!dir.exists()) dir.mkdirs();
-                        File f = new File(dir, "SweldoPulse-auto-backup.json");
-                        FileOutputStream fos = new FileOutputStream(f);
-                        fos.write(data);
-                        fos.flush();
-                        fos.close();
-                        ok = true;
-                    }
-                } catch (Throwable ignored) { }
+                return true;
+            } catch (Throwable t) {
+                return false;
             }
+        }
+
+        @JavascriptInterface
+        public boolean savePublicBackup(String encryptedEnvelope) {
+            // Public Documents copy survives uninstall, so it is ONLY accepted when already encrypted.
+            if (encryptedEnvelope == null || encryptedEnvelope.length() < 40) return false;
+            try {
+                JSONObject env = new JSONObject(encryptedEnvelope);
+                if (!env.optBoolean("encrypted", false) || env.optString("data", "").length() == 0) return false;
+                byte[] data = encryptedEnvelope.getBytes("UTF-8");
+                deletePublicDoc(LEGACY_PUBLIC_BK);
+                return writePublicDoc(PUBLIC_BK, "application/octet-stream", data);
+            } catch (Throwable t) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public boolean deletePublicBackup() {
+            boolean a = deletePublicDoc(LEGACY_PUBLIC_BK);
+            boolean b = deletePublicDoc(PUBLIC_BK);
+            return a || b;
+        }
+
+        @JavascriptInterface
+        public boolean hasLegacyPlainBackup() {
+            return findPublicDoc(LEGACY_PUBLIC_BK) != null;
+        }
+
+        @JavascriptInterface
+        public boolean deleteAutoBackup() {
+            boolean ok = false;
+            try {
+                File f = new File(getFilesDir(), AUTO_BK_INTERNAL);
+                ok = !f.exists() || f.delete();
+            } catch (Throwable ignored) { }
+            deletePublicDoc(LEGACY_PUBLIC_BK);
             return ok;
         }
 
         @JavascriptInterface
         public String readAutoBackup() {
-            // Try internal rolling mirror first
             try {
-                File f = new File(getFilesDir(), "SweldoPulse-auto-backup.json");
-                if (f.isFile() && f.length() > 10) {
-                    FileInputStream fis = new FileInputStream(f);
-                    ByteArrayOutputStream bos = new ByteArrayOutputStream();
-                    byte[] buf = new byte[8192];
-                    int n;
-                    while ((n = fis.read(buf)) != -1) bos.write(buf, 0, n);
-                    fis.close();
-                    return bos.toString("UTF-8");
-                }
+                File f = new File(getFilesDir(), AUTO_BK_INTERNAL);
+                if (f.isFile() && f.length() > 10) return readStream(new FileInputStream(f));
             } catch (Throwable ignored) { }
-            // Fallback: try MediaStore Documents/SweldoPulse on Android 10+
-            if (Build.VERSION.SDK_INT >= 29) {
-                Cursor cur = null;
-                InputStream is = null;
-                try {
-                    ContentResolver cr = getContentResolver();
-                    Uri filesUri = MediaStore.Files.getContentUri("external");
-                    cur = cr.query(
-                        filesUri,
-                        new String[]{"_id"},
-                        "_display_name=? AND relative_path LIKE ?",
-                        new String[]{"SweldoPulse-auto-backup.json", "Documents/SweldoPulse%"},
-                        null
-                    );
-                    if (cur != null && cur.moveToFirst()) {
-                        Uri u = Uri.withAppendedPath(filesUri, String.valueOf(cur.getLong(0)));
-                        is = cr.openInputStream(u);
-                        if (is != null) {
-                            ByteArrayOutputStream bos = new ByteArrayOutputStream();
-                            byte[] buf = new byte[8192];
-                            int n;
-                            while ((n = is.read(buf)) != -1) bos.write(buf, 0, n);
-                            return bos.toString("UTF-8");
-                        }
-                    }
-                } catch (Throwable ignored) {
-                } finally {
-                    if (is != null) try { is.close(); } catch (Throwable ignored) { }
-                    if (cur != null) try { cur.close(); } catch (Throwable ignored) { }
-                }
-            }
+            String enc = readPublicDoc(PUBLIC_BK);
+            if (enc != null && enc.length() > 10) return enc;
             return "";
         }
 

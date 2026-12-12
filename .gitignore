@@ -3,3 +3,6 @@ signing/
 *.jks
 *.apk
 *.idsig
+
+# Source kits are delivered separately, not committed
+*.zip

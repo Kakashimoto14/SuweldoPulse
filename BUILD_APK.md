@@ -1,16 +1,23 @@
-# SweldoPulse v2.9.1 — Unified Settings Hub, Upgraded Payslip, Smart 13th-Month YTD, Biometric Exact-Minute Logging & 10 Bug Fixes
+# SweldoPulse v2.10.0 — Simpler navigation, earned-vs-planned pay, per-job rules, local holidays, encrypted backup & 20+ fixes
 
 ## Building & Publishing via GitHub Actions (Recommended)
 Repo: `https://github.com/Kakashimoto14/SuweldoPulse`
 
-1. Extract `SweldoPulse_v2_9_1_Source_and_Build_Kit.zip` into your local `SuweldoPulse` repo (your private `signing/sweldopulse.jks` stays untouched).
-2. Run unit tests locally and push + tag `v2.9.1`:
-   ```cmd
+1. Extract `SweldoPulse_v2_10_0_Source_and_Build_Kit.zip` into your local `SuweldoPulse` repo. Your private `signing/sweldopulse.jks` is not in the zip, so it stays as it is.
+2. Run the unit tests locally, then push and tag `v2.10.0`:
+   ```sh
    node scripts/test_engine.js
    git add -A
-   git commit -m "v2.9.1: unified Settings hub, upgraded Payslip, smart 13th-month YTD, exact-minute & late/undertime logging, and 10 bug fixes"
+   git commit -m "v2.10.0: simpler navigation, earned vs planned pay, per-job OT/ND rules, local holidays, encrypted backup, 20+ fixes"
    git push origin main
-   git tag v2.9.1
-   git push origin v2.9.1
+   git tag v2.10.0
+   git push origin v2.10.0
    ```
-3. GitHub Actions runs **Engine Unit Tests** (22 assertions) first, then builds and signs `SweldoPulse-v2.9.1.apk` targeting **Android 16 (API 36)** using `aapt2`, `d8`, `zipalign`, and `apksigner` (zero Gradle), and attaches it to the `v2.9.1` GitHub Release.
+3. GitHub Actions runs the **Engine Unit Tests** (33 tests) first. It then builds and signs `SweldoPulse-v2.10.0.apk` for **Android 16 (API 36)** with `aapt2`, `d8`, `zipalign` and `apksigner` (no Gradle), and attaches the APK to the `v2.10.0` GitHub Release.
+4. Pull requests to `main` now run the tests automatically. APKs are built only for tags.
+
+## Play Protect "Scan app" prompt
+See [`docs/PLAY_PROTECT.md`](docs/PLAY_PROTECT.md) for why it appears on every sideloaded update and what reduces it.
+
+## Holiday list updates (no new APK needed)
+The app downloads `holidays.json` from the `main` branch at most once a day. When Malacañang publishes a proclamation, edit `holidays.json`, change `"updated"`, and push to `main`. Every installed copy picks up the change.

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sweldopulse-v291';
+const CACHE_NAME = 'sweldopulse-v2100';
 const ASSETS = [
   './',
   './index.html',
@@ -6,6 +6,7 @@ const ASSETS = [
   './app.js',
   './manifest.json',
   './version.json',
+  './holidays.json',
   './icon.svg',
   './icon-maskable.svg',
   './icon-192.png',
@@ -50,8 +51,11 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(req)
         .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+          // Only cache good responses; a 404/500 must never replace the working offline copy.
+          if (res && res.ok && res.type === 'basic') {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+          }
           return res;
         })
         .catch(() => caches.match(req))
@@ -60,7 +64,13 @@ self.addEventListener('fetch', (event) => {
   }
 
   event.respondWith(
-    caches.match(req).then((cached) => cached || fetch(req))
+    caches.match(req).then((cached) => cached || fetch(req).then((res) => {
+      if (res && res.ok && res.type === 'basic' && req.method === 'GET') {
+        const copy = res.clone();
+        caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+      }
+      return res;
+    }))
   );
 });
 
