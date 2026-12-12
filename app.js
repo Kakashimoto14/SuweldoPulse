@@ -1,4 +1,4 @@
-const APP_VERSION = '2.13.0';
+const APP_VERSION = '2.13.1';
 const DEFAULT_REPO = 'Kakashimoto14/SuweldoPulse';
 const SHIFTS_KEY = 'sweldo_pulse_shifts_v2', SETTINGS_KEY = 'sweldo_pulse_settings_v2', GIGS_KEY = 'sweldo_pulse_gigs_v1', EXP_KEY = 'sweldo_pulse_expenses_v1', DEBTS_KEY = 'sweldo_pulse_debts_v1', LOCK_KEY = 'sweldo_pulse_lock_v1', BK_KEY = 'sweldo_pulse_last_backup', TOUR_KEY = 'sweldo_pulse_tour_done_v1';
 const $ = id => document.getElementById(id), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -3575,6 +3575,9 @@ function syncInstallUi() {
   let setupDone = false; try { setupDone = !!localStorage.getItem(TOUR_KEY); } catch (e) {}
   const b = $('install-banner'); if (b) b.classList.toggle('hidden', !(offer && easy && setupDone && !installBannerHidden()));
   const sb = $('install-btn'); if (sb) sb.classList.toggle('hidden', !offer);
+  const apkOk = !window.AndroidBridge && !isIOS();
+  const ab = $('ib-apk'); if (ab) ab.classList.toggle('hidden', !(apkOk && isAndroidWeb()));
+  const sa = $('apk-btn'); if (sa) sa.classList.toggle('hidden', !apkOk);
   const bs = $('ib-sub'); if (bs) setText(bs, isInAppBrowser() ? 'Open in Chrome or Safari to install' : 'Free. Works offline.');
 }
 function hideInstallBanner() { try { localStorage.setItem(INSTALL_HIDE_KEY, String(Date.now())); } catch (e) {} syncInstallUi(); }
@@ -4797,7 +4800,7 @@ function finishSetup(skip) { setTimeout(syncInstallUi, 1500);
   }
   try { localStorage.setItem(TOUR_KEY, '1'); } catch (e) {}
   closeSheet('setup-sheet'); render();
-  toast(skip ? 'You can set your pay in Settings' : 'All set! Tap + after each shift');
+  if (skip) toast('You can set your pay in Settings'); else toast('All set! Tap + after each shift', { label: 'Quick tour', fn: startTour });
 }
 function initBrand() {
   const sp = $('sp-splash'); let seen = false; try { seen = sessionStorage.getItem('sp_splash_seen') === '1'; } catch (e) {}
@@ -4805,23 +4808,24 @@ function initBrand() {
   setTimeout(dismissSplash, matchMedia('(prefers-reduced-motion: reduce)').matches ? 500 : 1300);
 }
 const RELEASE_NOTES = {
-  version: '2.13.0',
-  sub: 'Easier to share',
+  version: '2.13.1',
+  sub: 'Easier to start',
   items: [
-    ['Install in one tap', 'ok', 'Friends can install it from the website. No GitHub, no Play Store.'],
-    ['Nicer shared links', '', 'Links you share now show a preview picture.'],
-    ['Direct Android download', '', 'One link downloads the app file right away.']
+    ['Shorter tour', 'ok', '5 quick tips. Replay it in Settings anytime.'],
+    ['Android app on the website', '', 'New users can download the app file straight from the site.'],
+    ['Clear disclaimer', '', 'Estimates only. Not linked to any employer or agency.']
   ]
 };
 
 const isDesktopLayout = () => window.innerWidth >= 1024;
+const navSel = v => () => isDesktopLayout() ? '#sb-' + v : '#nav-' + v;
 const TOUR = [
-  { view: 'home', t: 'Welcome!', b: 'See your real take-home pay in seconds.' },
-  { view: 'home', sel: () => isDesktopLayout() ? '#sb-add-btn' : '.fab', t: 'Log a shift', b: 'Tap + after each shift. That’s it.' },
-  { view: 'home', sel: '#hero', t: 'Your pay', b: 'After SSS, PhilHealth, Pag-IBIG and tax. Tap it for your payslip.' },
-  { view: 'budget', sel: '#bud-tabs', t: 'Money', b: 'Budget your pay. Track bills, utang and savings.' },
-  { view: 'settings', sel: '#set-payroll-card', t: 'Your rate', b: 'Change your rate and cutoff here anytime.' },
-  { final: true, view: 'home', t: 'You’re all set', b: 'Tap + to log your first shift.' }
+  { view: 'home', t: 'Quick tour', b: '30 seconds. 5 things to know.' },
+  { view: 'home', sel: () => isDesktopLayout() ? '#sb-add-btn' : '.fab', t: '1. Log a shift', b: 'Tap + after work. Pick your time. Done.' },
+  { view: 'home', sel: '#hero', t: '2. Your take-home', b: 'Your pay after SSS, PhilHealth, Pag-IBIG and tax.' },
+  { view: 'deductions', sel: navSel('deductions'), t: '3. Payslip', b: 'Every peso, line by line. Compare it with your real payslip.' },
+  { view: 'budget', sel: navSel('budget'), t: '4. Money', b: 'Plan your sweldo. Track bills and utang.' },
+  { final: true, view: 'home', sel: () => isDesktopLayout() ? '#sb-settings' : '#hdr-settings', t: '5. Settings', b: 'Change your rate, back up, or report a problem.' }
 ];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 function startTour() { tourIdx = 0; $('tour').classList.add('on'); showTour(0); }

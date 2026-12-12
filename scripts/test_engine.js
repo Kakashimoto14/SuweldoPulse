@@ -536,6 +536,20 @@ test('Install & sharing: one-tap install, direct APK link, link preview', () => 
   assert.ok(fs.existsSync(path.join(ROOT, 'og-image.png')));
   (mf.screenshots || []).forEach(s => assert.ok(fs.existsSync(path.join(ROOT, s.src)), s.src));
   assert.ok(mf.description.length <= 100);
+  // Direct APK download on the website (banner on Android web + Settings), never inside the app.
+  ['id="ib-apk"', 'id="apk-btn"'].forEach(x => assert.ok(html.includes(x), x));
+  assert.ok(appCode.includes('const apkOk = !window.AndroidBridge && !isIOS();'));
+  assert.ok(html.includes('Not linked to any employer, SSS, PhilHealth, Pag-IBIG or BIR.'));
+});
+
+test('Quick tour: short, plain steps that end on Settings', () => {
+  const m = appCode.match(/const TOUR = \[([\s\S]*?)\n\];/);
+  assert.ok(m, 'TOUR found');
+  const steps = m[1].split('\n').filter(l => l.trim().startsWith('{'));
+  assert.ok(steps.length >= 4 && steps.length <= 7, `${steps.length} steps`);
+  steps.forEach(l => { const b = (l.match(/b: '([^']*)'/) || [])[1] || ''; assert.ok(b.length <= 60, b); });
+  assert.ok(/final: true[^\n]*settings/i.test(steps[steps.length - 1]));
+  assert.ok(appCode.includes("label: 'Quick tour', fn: startTour"), 'setup offers the tour');
 });
 
 console.log(`\nAll ${passed} SweldoPulse QA tests finished.`);

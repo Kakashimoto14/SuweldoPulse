@@ -2,7 +2,7 @@
 
 Goal for the first 30 days: **1,000 people open the site, 300 install it.**
 Every post sends people to **one link**: https://suweldopulse.vercel.app
-They tap **Install** there. No GitHub, no Play Store.
+They tap **Install** there, or **APK** to download the Android app file. No GitHub, no Play Store.
 
 ---
 
@@ -10,7 +10,7 @@ They tap **Install** there. No GitHub, no Play Store.
 
 | Who | Link | What happens |
 |---|---|---|
-| Everyone (main link) | `https://suweldopulse.vercel.app` | Opens the app. A banner says **Install**. One tap on Android Chrome. iPhone shows 3 short steps. |
+| Everyone (main link) | `https://suweldopulse.vercel.app` | Opens the app. Android sees **Install** and **APK** buttons. iPhone gets 3 short steps. |
 | Android, wants the app file | `https://suweldopulse.vercel.app/android` | Downloads the APK right away, no GitHub page. |
 | Facebook/Messenger viewers | the main link | Facebook's own browser can't install apps. The app tells them to tap **⋮ → Open in browser** first. |
 
@@ -27,6 +27,7 @@ All images are in English. All captions below are in Taglish.
 | `promo/post-square.jpg` | Group posts, Instagram feed |
 | `promo/post-story.jpg` | FB/IG Story, TikTok cover, Reels cover |
 | `og-image.png` | Shows by itself when you paste the link |
+| `promo/features/01-cover.jpg` … `11-get-it.jpg` | **Feature album / carousel** (11 images, 4:5). Post all of them together, in order. The last one has the install steps and the disclaimer. |
 
 Even better: a photo of **you** (no company logo showing) holding your phone with the app open. Faces get more likes than screenshots.
 Best proof: your **own payslip beside the app**, same take-home amount, names and IDs blurred.
@@ -90,10 +91,10 @@ Best times (Philippines): **12–1 PM** (lunch) and **8–10 PM** (after shift).
 |---|---|---|---|
 | 1 | **Post A: your story** | `post-founder.jpg` or your photo | Your Page, your own profile, 3 groups |
 | 2 | Reply to every comment. Fix any reported bug. | — | — |
-| 3 | Post B: question hook | `post-square.jpg` | 4 more groups |
-| 4 | Post C: 15-second video | `post-story.jpg` as cover | TikTok, FB Reels, IG Reels |
-| 5 | Post D: payslip proof | your blurred payslip + app | 4 more groups, your Page |
-| 6 | Post E: "inayos ko na" update | screenshot of the fix | Your Page + groups where people commented |
+| 3 | Post B: feature album (11 images) | `promo/features/` | Your Page + 4 more groups |
+| 4 | Post D: 15-second video | `post-story.jpg` as cover | TikTok, FB Reels, IG Reels |
+| 5 | Post C: question hook, or Post E: payslip proof | `post-square.jpg` / your blurred payslip | 4 more groups, your Page |
+| 6 | Post F: "inayos ko na" update | screenshot of the fix | Your Page + groups where people commented |
 | 7 | Check your numbers. Repost the best post in new groups. | — | — |
 
 Then: one post every 2–3 days, always near payday.
@@ -101,83 +102,128 @@ Don't paste the same text in many groups the same hour. Facebook marks it as spa
 
 ---
 
-## Ready-to-paste posts (Taglish)
+## Ready-to-paste posts (Taglish, casual)
 
-### Post A: your story (Day 1, the most important post)
+Every long post ends with the same two blocks. Copy them as they are.
 
-> Working student ako at part-time crew sa McDonald's 🍟📚
->
-> Every cutoff, iisa lang ang tanong ko: *"Magkano kaya talaga ang matatanggap ko?"* 🤔
-> May closing shift, may holiday, may OT… tapos may kaltas pa na SSS, PhilHealth at Pag-IBIG. Ang hirap i-compute sa notes app lang 😅
->
-> Kaya sa gitna ng shifts at klase, gumawa ako ng sarili kong app: **SweldoPulse** 💚
->
-> I-log mo lang ang shift mo, makikita mo agad:
-> ✅ Take-home pay mo after SSS, PhilHealth, Pag-IBIG at tax
-> ✅ Night diff, OT, holiday pay (2× / 1.3×) at rest day
-> ✅ Payslip view: i-compare sa totoong sweldo mo
-> ✅ Budget, bills at utang tracker
->
-> 🔒 Walang sign-up. Walang ads. Nasa phone mo lang ang data mo.
-> 💸 Libre, para sa ating mga part-timer, crew, BPO agents at working students.
->
-> 📱 Buksan + tap **Install**: https://suweldopulse.vercel.app
->
-> First app ko 'to, kaya kung may mali sa computation, comment lang, aayusin ko agad 🙏
-> May kakilala kang working student o crew? I-tag mo na! 👇
->
-> *Personal project ko po ito, hindi official app ng McDonald's.*
+**Feedback block**
+> Open ako sa feedback! 🙏 May bug, mali sa compute, o feature na gusto mo? Tap **Settings → Report a problem** sa app, or i-message mo lang ako dito. Binabasa ko lahat 💬
 
-Image: `promo/post-founder.jpg` or your own photo with the app.
+**Disclaimer block**
+> ⚠️ *Disclaimer: Estimate lang po ang computation. Ang official payslip ng employer niyo pa rin ang final. Personal project ko ito, hindi official app ng McDonald's at hindi konektado sa SSS, PhilHealth, Pag-IBIG o BIR.*
 
-### Post B: question hook (groups)
+Short version for Stories, TikTok and short posts:
+> *Estimate lang, payslip pa rin ang final. Personal project, hindi official app ng kahit anong company o agency.*
 
-> Crew, BPO, working students, tanong lang 👀
-> Alam niyo ba **exactly** kung magkano ang take-home niyo bago pa dumating ang payslip?
+---
+
+### Post A: your story (Day 1, the most important one)
+
+> Confession: working student ako + part-time crew sa McDonald's 🍟📚 and for the longest time, hula-hula lang ang sweldo ko 😅
 >
-> Ako dati, hindi 😅 Working student ako at crew sa McDo, kaya gumawa ako ng libreng app para dito: **SweldoPulse**.
-> I-log ang shift ➜ makikita agad ang sweldo after kaltas. Kasama na ang night diff at holiday pay.
+> Sahod day na, tapos: *"Ha? Bakit ganito lang?"* 🥲
+> May closing shift, may holiday, may OT… plus kaltas pa ng SSS, PhilHealth at Pag-IBIG. Ang gulo!
 >
-> Libre, walang sign-up 👉 https://suweldopulse.vercel.app
-> Comment kayo kung tugma sa payslip niyo! 👇
+> So between shifts at klase, nag-build ako ng sarili kong app: **SweldoPulse** 💚
+>
+> ⏱️ I-log mo lang ang shift → kita mo agad ang take-home mo
+> 🌙 Night diff, OT at holiday pay, automatic na
+> 🧾 May payslip view, para ma-check kung tama ang sahod mo
+> 💸 Budget, bills, utang at ipon goals, in one app
+> 🔒 Walang sign-up, walang ads, sa phone mo lang ang data mo
+>
+> Libre 'to para sa ating mga part-timer, crew, BPO peeps at working students 🙌
+>
+> 👉 **suweldopulse.vercel.app**
+> 🤖 Android: tap **Install** or **APK** sa site para ma-download agad
+> 🍎 iPhone: Safari → Share → *Add to Home Screen*
+>
+> Open ako sa feedback! 🙏 May bug, mali sa compute, o feature na gusto mo? Tap **Settings → Report a problem** sa app, or i-message mo lang ako dito. Binabasa ko lahat 💬
+>
+> Tag mo na yung katrabaho o kaklase mong laging nagtatanong ng *"magkano kaya sahod ko?"* 👇
+>
+> ⚠️ *Disclaimer: Estimate lang po ang computation. Ang official payslip ng employer niyo pa rin ang final. Personal project ko ito, hindi official app ng McDonald's at hindi konektado sa SSS, PhilHealth, Pag-IBIG o BIR.*
+
+Image: `promo/post-founder.jpg`, or a photo of you with the app open (no company logo).
+
+### Post B: feature album (Day 3, post all 11 images from `promo/features/`)
+
+> Swipe ➡️ para makita lahat ng kaya ng SweldoPulse 👀
+>
+> 1️⃣ Live take-home pay, update every shift
+> 2️⃣ Log ng shift in 5 seconds
+> 3️⃣ Payslip bago pa mag-payday
+> 4️⃣ Budget: needs, wants, savings
+> 5️⃣ PayLater, utang at "sino may utang sa'yo" 😅
+> 6️⃣ Ipon goals: tuition, bagong phone, emergency fund
+> 7️⃣ Side gigs at raket, kasama sa total
+> 8️⃣ Buong taon mo: monthly pay at 13th month
+> 9️⃣ Lahat ng shifts mo, searchable
+>
+> Lahat 'yan **libre**. Walang sign-up, gumagana kahit offline 📴
+> 👉 suweldopulse.vercel.app (Android: may **APK** download sa site)
+>
+> Ano pa gusto niyong idagdag? Comment lang or **Settings → Report a problem** sa app 💬
+>
+> ⚠️ *Estimate lang, payslip pa rin ang final. Personal project, hindi official app ng kahit anong company o agency.*
+
+### Post C: question hook (groups)
+
+> Crew, BPO, working students, real talk lang 👀
+> Alam niyo ba **exactly** magkano ang matatanggap niyo bago pa dumating ang payslip?
+>
+> Ako dati, hindi talaga 😭 Kaya gumawa ako ng libreng app: **SweldoPulse**.
+> Log mo lang ang shift ➜ boom, kita mo na ang sahod after kaltas. Kasama na ang night diff at holiday pay 🔥
+>
+> Try mo 👉 suweldopulse.vercel.app
+> Then comment ka kung tugma sa payslip mo! Kung hindi, sabihan mo ako, aayusin ko 🙏
+>
+> ⚠️ *Estimate lang, payslip pa rin ang final. Personal project, hindi official app ng kahit anong company o agency.*
 
 Image: `promo/post-square.jpg`
 
-### Post C: video (TikTok / Reels)
+### Post D: video (TikTok / Reels)
 
 **On-screen text is in English (like the images). Script, 15 seconds:**
-1. (0–3s) You in your break room or at home, no logos. Text: *"Working student. Part-time crew."*
-2. (3–6s) Text: *"I never knew my exact pay."* Show a blurred payslip.
-3. (6–12s) Open the app → tap **+** → pick 10 PM–7 AM → take-home goes up. Text: *"So I built an app."*
-4. (12–15s) Payslip tab. Text: *"Free · suweldopulse.vercel.app"*
+1. (0–3s) You at home or in the break room, no logos. Text: *"Working student. Part-time crew."*
+2. (3–6s) Text: *"Payday: why is it only this much?"* Show a blurred payslip, confused face 🥲
+3. (6–12s) Open the app → tap **+** → pick 10 PM–7 AM → take-home goes up. Text: *"So I built my own app."*
+4. (12–15s) Swipe through Payslip and Money. Text: *"Free · suweldopulse.vercel.app"*
 
 **Caption:**
-> POV: working student ka na hindi alam kung magkano ang sweldo mo 😭 kaya gumawa ako ng sarili kong app 💚
-> Libre, walang sign-up. Link sa bio!
+> POV: working student ka na laging nagugulat sa sahod 😭 kaya gumawa ako ng sariling app 💚
+> Libre, walang sign-up. Link sa bio! Feedback welcome, comment lang 🙏
+> *Estimate lang, payslip pa rin ang final.*
 > #workingstudent #crewlife #sweldo #payday #bpo #ipon #budgeting #fyp
 
 Put `suweldopulse.vercel.app` in your TikTok and IG bio. Cover image: `promo/post-story.jpg`.
 
-### Post D: proof
+### Post E: proof
 
-> Tinry ko i-compare ang SweldoPulse sa actual payslip ko this cutoff 👇
-> **Tugma!** Kasama na ang night diff at deductions 🙌
+> Nag-test ako: SweldoPulse vs actual payslip ko this cutoff 👇
+> **Tugma!** 🙌 Kasama na ang night diff at deductions.
 >
-> Kung part-timer ka rin, try mo, libre: https://suweldopulse.vercel.app
+> Kung part-timer ka rin, try mo, libre: suweldopulse.vercel.app
+> Pag hindi tugma sa'yo, message mo ako para ma-fix natin 🙏
+>
+> ⚠️ *Estimate lang, payslip pa rin ang final. Personal project, hindi official app ng kahit anong company o agency.*
 
 Image: your payslip beside the app, names and IDs blurred.
 
-### Post E: update
+### Post F: update
 
-> Salamat sa lahat ng nag-try ng SweldoPulse! 🥹🙏 Inayos ko na ang mga ni-report ninyo:
+> Grabe, salamat sa lahat ng nag-try ng SweldoPulse! 🥹🙏 Eto na ang mga inayos ko galing sa feedback niyo:
 > • [fix 1]
 > • [fix 2]
-> I-refresh lang ang site (or i-update ang app). Tuloy lang ang feedback, binabasa ko lahat!
-> https://suweldopulse.vercel.app
+>
+> I-refresh lang ang site (or i-update ang app).
+> Keep it coming! **Settings → Report a problem** or message lang 💬
+> suweldopulse.vercel.app
 
 ### Story caption (FB/IG Story)
 
-> Gawa ko 'to para sa ating mga part-timer 💚 Tap the link 👉 suweldopulse.vercel.app
+> Gawa ko 'to para sa ating mga part-timer 💚 Libre! Tap the link 👉 suweldopulse.vercel.app
+> *Estimate lang, payslip pa rin ang final.*
 
 Image: `promo/post-story.jpg`
 
@@ -185,12 +231,14 @@ Image: `promo/post-story.jpg`
 
 > **Gumawa ako ng libreng sweldo tracker para sa part-timers, pa-check naman ng math 🙏**
 >
-> Working student ako at part-time crew sa McDonald's. Lagi kong hindi alam kung magkano talaga ang take-home ko, kaya gumawa ako ng app: i-log ang shift, tapos automatic ang SSS, PhilHealth, Pag-IBIG at withholding tax, pati night diff, OT at holiday pay.
+> Working student ako at part-time crew sa McDonald's. Lagi akong nagugulat sa sahod, kaya gumawa ako ng app: log mo lang ang shift, tapos automatic ang SSS, PhilHealth, Pag-IBIG at withholding tax, pati night diff, OT at holiday pay.
 >
-> Walang account, walang ads, nasa phone lang ang data, gumagana offline.
+> Walang account, walang ads, sa phone lang ang data, gumagana offline. May Android APK download din sa site.
 > https://suweldopulse.vercel.app
 >
-> Lalo na sa mga HR o payroll people dito, pa-check naman kung tama ang computation. Salamat!
+> Lalo na sa mga HR o payroll people dito, pa-check naman kung tama ang computation. Open ako sa kahit anong feedback, dito sa comments or sa **Report a problem** sa app.
+>
+> *Disclaimer: estimate lang, payslip pa rin ang final. Personal project ko ito, hindi official app ng McDonald's o ng kahit anong government agency.*
 
 ---
 
@@ -198,9 +246,9 @@ Image: `promo/post-story.jpg`
 
 | They say | You reply |
 |---|---|
-| "Paano i-install?" | "Buksan lang po ang link sa Chrome, tap **Install** 😊 Sa iPhone: Safari → Share → *Add to Home Screen*." |
+| "Paano i-install?" | "Buksan lang po ang link sa Chrome, tap **Install** or **APK** 😊 Sa iPhone: Safari → Share → *Add to Home Screen*." |
 | "Ayaw mag-install sa FB" | "Tap po ang ⋮ sa taas → *Open in browser*. Hindi kaya ng FB browser mag-install." |
-| "Safe ba?" | "Opo! Walang sign-up, walang ads. Nasa phone niyo lang ang data niyo. Open source pa, kita ang code sa GitHub." |
+| "Safe ba?" | "Opo! Walang sign-up, walang ads. Nasa phone niyo lang ang data niyo, hindi ko nakikita 🔒" |
 | "Paano mo nagawa 'yan?" | "Self-study lang po, after shift at klase 😅 Matagal, pero sulit kung makakatulong sa iba!" |
 | "Pwede ba sa ibang company?" | "Opo! Kahit anong trabaho na per hour o per day ang bayad: crew, BPO, retail, warehouse." |
 | "Official app ba ng McDo?" | "Hindi po, personal project ko lang. Gawa ng crew para sa lahat ng part-timers 😊" |

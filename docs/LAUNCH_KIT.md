@@ -11,8 +11,9 @@ Start with **Post A: your story**. Images (English) are in `promo/`.
 
 ## 2. Short caption (TikTok / Reels / Story)
 
-> POV: working student ka na hindi alam kung magkano ang sweldo mo 😭 kaya gumawa ako ng sarili kong app 💚
+> POV: working student ka na laging nagugulat sa sahod 😭 kaya gumawa ako ng sariling app 💚
 > Libre, walang sign-up 👉 suweldopulse.vercel.app
+> *Estimate lang, payslip pa rin ang final.*
 
 ---
 
