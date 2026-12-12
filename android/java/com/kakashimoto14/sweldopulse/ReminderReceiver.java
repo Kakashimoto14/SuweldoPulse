@@ -370,7 +370,7 @@ public class ReminderReceiver extends BroadcastReceiver {
     static void runBackgroundUpdateCheck(Context ctx) {
         SharedPreferences sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         String repo = sp.getString(KEY_UPD_REPO, "Kakashimoto14/SuweldoPulse");
-        String curVer = sp.getString(KEY_UPD_CUR, "2.13.1");
+        String curVer = sp.getString(KEY_UPD_CUR, "2.13.2");
         String lastNotified = sp.getString(KEY_UPD_NOTIFIED, "");
         if (repo == null || !repo.matches("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")) return;
         HttpURLConnection conn = null;

@@ -1,4 +1,4 @@
-const APP_VERSION = '2.13.1';
+const APP_VERSION = '2.13.2';
 const DEFAULT_REPO = 'Kakashimoto14/SuweldoPulse';
 const SHIFTS_KEY = 'sweldo_pulse_shifts_v2', SETTINGS_KEY = 'sweldo_pulse_settings_v2', GIGS_KEY = 'sweldo_pulse_gigs_v1', EXP_KEY = 'sweldo_pulse_expenses_v1', DEBTS_KEY = 'sweldo_pulse_debts_v1', LOCK_KEY = 'sweldo_pulse_lock_v1', BK_KEY = 'sweldo_pulse_last_backup', TOUR_KEY = 'sweldo_pulse_tour_done_v1';
 const $ = id => document.getElementById(id), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -652,6 +652,8 @@ function recalcDay(date) {
 }
 const otPayOf = s => s.otPay !== undefined ? +s.otPay || 0 : (s.ot || 0) * s.hourlyRate * s.multiplier * (s.multiplier > 1 ? 1.30 : 1.25);
 const ndPayOf = s => s.ndPay !== undefined ? s.ndPay : s.nd * s.hourlyRate * s.multiplier * 0.10;
+// Crew payslips put the whole holiday shift on one line, so it is pay, not only the premium.
+const premLabel = () => settings.holidayExclBasic !== false ? 'Holiday & rest-day pay' : 'Holiday & rest-day premium';
 const shiftBasicPay = s => (settings.holidayExclBasic !== false && s.multiplier > 1.001) ? 0 : (s.reg * s.hourlyRate);
 function totals(list) {
   const active = list.filter(isShiftActive);
@@ -2003,7 +2005,7 @@ function renderPayslip() {
   const psBasic = t.dispBasic !== undefined ? t.dispBasic : t.basic;
   const otOnly = t.otPay !== undefined ? t.otPay : t.otp, prem = t.prem !== undefined ? t.prem : 0;
   setText($('ps-basic'), peso(psBasic)); setText($('ps-nd'), '+' + peso(t.nd)); setText($('ps-ot'), '+' + peso(otOnly)); { const r = $('ps-ot').closest && $('ps-ot').closest('.ps-row'); if (r) r.classList.toggle('hidden', !(otOnly > 0)); }
-  if ($('ps-prem-row')) { $('ps-prem-row').classList.toggle('hidden', !(prem > 0)); setText($('ps-prem'), '+' + peso(prem)); }
+  if ($('ps-prem-row')) { $('ps-prem-row').classList.toggle('hidden', !(prem > 0)); setText($('ps-prem'), '+' + peso(prem)); const k = $('ps-prem-row').querySelector('.k'); if (k) setText(k, premLabel()); }
   if ($('ps-holpay-row')) { $('ps-holpay-row').classList.toggle('hidden', !(D.holPay > 0)); setText($('ps-holpay'), '+' + peso(D.holPay || 0)); }
   if ($('ps-retro-row')) {
     $('ps-retro-row').classList.toggle('hidden', !(D.retro > 0));
@@ -4276,7 +4278,7 @@ function payslipText() {
   const lines = [`SweldoPulse payslip — ${P.label}`, `${D.t.n} shift${D.t.n === 1 ? '' : 's'} · ${fh(D.t.hrs)}`];
   const tt = D.t, otOnly = tt.otPay !== undefined ? tt.otPay : tt.otp;
   lines.push(`Basic pay: ${peso(tt.dispBasic !== undefined ? tt.dispBasic : tt.basic)}`, `Night differential: +${peso(tt.nd)}`, `Overtime pay: +${peso(otOnly)}`);
-  if (tt.prem > 0) lines.push(`Holiday & rest-day premium: +${peso(tt.prem)}`);
+  if (tt.prem > 0) lines.push(`${premLabel()}: +${peso(tt.prem)}`);
   if (D.holPay > 0) lines.push(`Holiday pay (not worked): +${peso(D.holPay)}`);
   if (D.retro > 0) lines.push(`Retro pay: +${peso(D.retro)}`);
   if (D.allow > 0) lines.push(`Allowances: +${peso(D.allow)}`);
@@ -4311,7 +4313,7 @@ async function viewPayslip() {
   try { await document.fonts.load('700 40px Inter'); await document.fonts.load('500 40px Inter'); } catch (e) {}
   const P = periodFromKey(selKey), D = periodData(selKey), t = D.t, d = D.d, W = 1080, K = exportPalette();
   const rows = [['Basic regular pay', t.dispBasic !== undefined ? t.dispBasic : t.basic], ['Night differential', t.nd], ['Overtime pay', t.otPay !== undefined ? t.otPay : t.otp]];
-  if (t.prem > 0) rows.push(['Holiday & rest-day premium', t.prem]);
+  if (t.prem > 0) rows.push([premLabel(), t.prem]);
   if (D.holPay > 0) rows.push(['Holiday pay (not worked)', D.holPay]);
   if (D.retro > 0) rows.push(['Retro pay / backpay', D.retro]);
   if (D.allow > 0) rows.push(['Allowances & add-ons', D.allow]);
@@ -4808,12 +4810,12 @@ function initBrand() {
   setTimeout(dismissSplash, matchMedia('(prefers-reduced-motion: reduce)').matches ? 500 : 1300);
 }
 const RELEASE_NOTES = {
-  version: '2.13.1',
+  version: '2.13.2',
   sub: 'Easier to start',
   items: [
     ['Shorter tour', 'ok', '5 quick tips. Replay it in Settings anytime.'],
     ['Android app on the website', '', 'New users can download the app file straight from the site.'],
-    ['Clear disclaimer', '', 'Estimates only. Not linked to any employer or agency.']
+    ['Cleaner screens', '', 'Shorter day types, clearer holiday pay line, solid bottom bar.']
   ]
 };
 
@@ -5192,7 +5194,7 @@ function printStatement(kind) {
       `<tr><td>Basic regular pay</td><td>${peso(t.dispBasic !== undefined ? t.dispBasic : t.basic)}</td></tr>` +
       `<tr><td>Night differential</td><td>+${peso(t.nd)}</td></tr>` +
       `<tr><td>Overtime pay</td><td>+${peso(t.otPay !== undefined ? t.otPay : t.otp)}</td></tr>` +
-      (t.prem > 0 ? `<tr><td>Holiday &amp; rest-day premium</td><td>+${peso(t.prem)}</td></tr>` : '') +
+      (t.prem > 0 ? `<tr><td>${esc(premLabel())}</td><td>+${peso(t.prem)}</td></tr>` : '') +
       (D.holPay > 0 ? `<tr><td>Holiday pay (not worked)</td><td>+${peso(D.holPay)}</td></tr>` : '') +
       (D.retro > 0 ? `<tr><td>Retro pay / backpay</td><td>+${peso(D.retro)}</td></tr>` : '') +
       (D.allow > 0 ? `<tr><td>Allowances &amp; add-ons</td><td>+${peso(D.allow)}</td></tr>` : '') +
