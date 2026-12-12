@@ -130,7 +130,7 @@ if(window.AndroidBridge){
       <button type="button" class="sb-it press" id="sb-settings" onclick="go('settings')"><svg class="ic sm"><use href="#i-sliders"/></svg>Settings</button>
     </nav>
     <div class="sb-foot">
-      <span class="num" id="sb-ver">v2.11.0</span>
+      <span class="num" id="sb-ver">v2.12.0</span>
       <button type="button" class="link" style="padding:2px 4px;font-size:11.5px" onclick="showWhatsNew()">What's new</button>
     </div>
   </aside>
@@ -888,7 +888,7 @@ if(window.AndroidBridge){
         <details class="set-group" id="sg-updates" data-scat="data" open>
           <summary>
             <span class="sg-ic"><svg class="ic sm"><use href="#i-sliders"/></svg></span>
-            <div class="grow" style="min-width:0"><p class="card-t">App &amp; updates</p><p class="card-s num" id="ver-label">Version 2.11.0</p></div>
+            <div class="grow" style="min-width:0"><p class="card-t">App &amp; updates</p><p class="card-s num" id="ver-label">Version 2.12.0</p></div>
             <span class="chip mute" id="upd-badge">Ready</span>
           </summary>
           <div class="sg-body" style="padding-top:12px">
@@ -900,7 +900,7 @@ if(window.AndroidBridge){
             </div>
             <p id="upd-diag" class="note hidden"></p>
             <div class="grid2"><button type="button" class="btn soft sm press" id="upd-btn" onclick="checkUpdates(true)">Check for updates</button><a id="upd-rel" href="#" target="_blank" rel="noopener" class="btn ghost sm press">Releases page</a></div>
-            <div class="grid3" id="about-row" style="gap:8px"><button type="button" class="btn soft sm press" onclick="shareApp()">Share app</button><button type="button" class="btn ghost sm press" onclick="openSheet('privacy-sheet')">Privacy</button><button type="button" class="btn ghost sm press hidden" id="support-btn" onclick="openSupport()">Support ☕</button></div>
+            <div class="grid2" id="about-row" style="gap:8px"><button type="button" class="btn soft sm press" onclick="shareApp()">Share app</button><button type="button" class="btn soft sm press" onclick="reportProblem()">Report a problem</button><button type="button" class="btn ghost sm press" onclick="openSheet('privacy-sheet')">Privacy</button><button type="button" class="btn ghost sm press hidden" id="support-btn" onclick="openSupport()">Support ☕</button></div>
             <div class="setting" style="min-height:40px"><div><p class="k" style="font-size:13px">Auto-download updates</p></div><span class="switch"><input type="checkbox" id="upd-auto-dl" onchange="saveUpdOpts()"><i></i></span></div>
             <div class="setting" id="upd-wifi-row" style="min-height:40px"><div><p class="k" style="font-size:13px">Wi-Fi only</p></div><span class="switch"><input type="checkbox" id="upd-wifi-only" onchange="saveUpdOpts()"><i></i></span></div>
             <details class="fold" style="padding-top:10px;border-top:1px solid var(--line)"><summary><span class="k" style="font-weight:600;font-size:13px">Help</span><svg class="ic sm"><use href="#i-d"/></svg></summary>
@@ -1227,9 +1227,18 @@ if(window.AndroidBridge){
   </div>
 </div>
 
+<div id="support-sheet" class="scrim" onclick="if(event.target===this)closeSheet('support-sheet')">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="support-t"><div class="grab"></div>
+    <div class="sheet-h"><div><h2 class="sheet-t" id="support-t">Support SweldoPulse</h2><p class="card-s">Free for everyone. Tips keep it that way.</p></div><button type="button" class="icon-btn press" onclick="closeSheet('support-sheet')" aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button></div>
+    <img id="support-qr-img" class="support-qr" alt="GCash or Maya QR code">
+    <ol class="support-steps"><li>Tap <b>Save QR</b></li><li>Open GCash or Maya → <b>Pay QR</b> → <b>Upload</b></li><li>Any amount helps. Salamat! 💙</li></ol>
+    <div class="grid2" style="margin-top:12px"><button type="button" class="btn primary press" onclick="saveSupportQr()">Save QR</button><button type="button" class="btn ghost press" id="support-other" onclick="openLink(APP_LINKS.support)">Other ways</button></div>
+  </div>
+</div>
+
 <div id="whatsnew-sheet" class="scrim" onclick="if(event.target===this)closeSheet('whatsnew-sheet')">
   <div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>
-    <div class="sheet-h"><div><h2 class="sheet-t">What's new in <span id="wn-ver">2.11.0</span></h2><p class="card-s" id="wn-sub">Cleaner and quicker</p></div><button type="button" class="icon-btn press" onclick="closeSheet('whatsnew-sheet')" aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button></div>
+    <div class="sheet-h"><div><h2 class="sheet-t">What's new in <span id="wn-ver">2.12.0</span></h2><p class="card-s" id="wn-sub">Easier to reach us</p></div><button type="button" class="icon-btn press" onclick="closeSheet('whatsnew-sheet')" aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button></div>
     <div class="stack" id="wn-list" style="gap:11px;font-size:13.5px"></div>
     <div class="grid2" style="margin-top:16px">
       <button type="button" class="btn soft press" onclick="closeSheet('whatsnew-sheet');setTimeout(()=>startTour(),180)">Quick tour</button>
