@@ -1060,7 +1060,7 @@ function shiftRow(s, del) {
     if (s.lateMin > 0 || s.earlyMin > 0) b.push(`<span class="dot-b cx">−${(s.lateMin || 0) + (s.earlyMin || 0)}m</span>`);
     if (st === 'scheduled') b.push(`<span class="dot-b sc">Planned</span>`);
   }
-  return `<div class="shift press${st === 'cancelled' ? ' cancelled' : ''}" role="button" tabindex="0" onclick="openShift(${s.id})"><div class="tag${s.multiplier > 1 ? ' hol' : ''}">${grouped ? `<b>${+(s.reg + s.ot).toFixed(1)}</b><small>hrs</small>` : `<b>${d.getDate()}</b><small>${DOW[d.getDay()]}</small>`}</div>
+  return `<div class="shift press${st === 'cancelled' ? ' cancelled' : ''}" onclick="openShift(${s.id})"><button type="button" class="row-hit" aria-label="Edit ${esc(shiftLabel(s))}, ${esc(d.toLocaleDateString('en-PH', { month: 'short', day: 'numeric' }))}"></button><div class="tag${s.multiplier > 1 ? ' hol' : ''}">${grouped ? `<b>${+(s.reg + s.ot).toFixed(1)}</b><small>hrs</small>` : `<b>${d.getDate()}</b><small>${DOW[d.getDay()]}</small>`}</div>
   <div class="grow"><p class="t">${esc(shiftLabel(s))}</p><p class="s num"><span>${range}</span>${b.join('')}</p></div>
   <span class="amt num">${st === 'cancelled' ? '₱0.00' : peso(s.gross)}</span>${del ? `<button type="button" class="trash" onclick="event.stopPropagation();deleteShift(${s.id})" aria-label="Delete shift"><svg class="ic sm"><use href="#i-trash"/></svg></button>` : ''}</div>`;
 }
@@ -1070,7 +1070,7 @@ function gigRow(g, del) {
     if (g.dueDate) { const dm = dueMeta(g.dueDate); b.push(`<span class="dot-b ${dm.urgent ? 'cx' : 'ot'}">${esc(dm.label)}</span>`); }
     else b.push('<span class="dot-b sc">Pending</span>');
   }
-  return `<div class="shift press" role="button" tabindex="0" onclick="openGig(${g.id})"><div class="tag gig"><b>${d.getDate()}</b><small>${DOW[d.getDay()]}</small></div>
+  return `<div class="shift press" onclick="openGig(${g.id})"><button type="button" class="row-hit" aria-label="Edit side gig ${esc(g.title || g.stream)}, ${esc(d.toLocaleDateString('en-PH', { month: 'short', day: 'numeric' }))}"></button><div class="tag gig"><b>${d.getDate()}</b><small>${DOW[d.getDay()]}</small></div>
   <div class="grow"><p class="t">${esc(g.title || g.stream)}</p><p class="s num">${range}${b.join('')}</p></div>
   <span class="amt num pos-ok">+${peso(g.amount)}</span>${del ? `<button type="button" class="trash" onclick="event.stopPropagation();deleteGig(${g.id})" aria-label="Delete side gig"><svg class="ic sm"><use href="#i-trash"/></svg></button>` : ''}</div>`;
 }
@@ -4317,7 +4317,7 @@ function exportPalette() {
   const accent = dark ? (P.cd || P.ad || P.a) : (P.cl || P.a);
   return dark
     ? { dark: true, bg: '#090B10', card: '#12151E', subCard: '#181C28', line: '#232938', t1: '#F8FAFC', t2: '#CBD5E1', t3: '#7C8AA2', ok: '#10B981', bad: '#F43F5E', accent }
-    : { dark: false, bg: '#EEF0F5', card: '#FFFFFF', subCard: '#F6F7FA', line: '#DCE2EC', t1: '#0B0F19', t2: '#334155', t3: '#5A677A', ok: '#047857', bad: '#DC2626', accent };
+    : { dark: false, bg: '#EEF0F5', card: '#FFFFFF', subCard: '#F6F7FA', line: '#DCE2EC', t1: '#0B0F19', t2: '#334155', t3: '#5A677A', ok: '#047857', bad: '#C92222', accent };
 }
 function drawBrandMark(x, px, py, sc) {
   const gold = x.createLinearGradient(0, 0, 64, 64); gold.addColorStop(0, '#FFE08A'); gold.addColorStop(.5, '#F5A524'); gold.addColorStop(1, '#F0643C');
@@ -5604,7 +5604,7 @@ function idbClearAll() {
 }
 function filterSettingsCat(cat) {
   ui.setCat = cat || 'all';
-  $$('#set-tabs .fchip').forEach(b => b.classList.toggle('on', b.dataset.sc === ui.setCat));
+  $$('#set-tabs .fchip').forEach(b => { const on = b.dataset.sc === ui.setCat; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
   $$('details.set-group').forEach(g => {
     const match = ui.setCat === 'all' || g.dataset.scat === ui.setCat;
     g.classList.toggle('hidden', !match);

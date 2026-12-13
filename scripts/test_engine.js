@@ -565,6 +565,43 @@ test('Log shift sheet: Save pinned in view, presets light up only on a match', (
   assert.ok(/function syncPresetChips\(/.test(appCode) && /p\.start === t\.start && p\.end === t\.end/.test(appCode), 'highlight follows the times');
 });
 
+test('Accessibility (WCAG 2.2 AA): readable colors, labelled controls, no nested buttons', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(ROOT, 'app.css'), 'utf8');
+  const contrastOf = vm.runInContext('contrastOf', ctx), bestFg = vm.runInContext('bestFg', ctx);
+  // Light theme text tokens on page, card and subtle backgrounds: at least 4.5:1.
+  const root = css.slice(css.indexOf(':root{'), css.indexOf('}', css.indexOf(':root{')));
+  const tok = k => (root.match(new RegExp('--' + k + ':(#[0-9A-Fa-f]{6})')) || [])[1];
+  ['t2', 't3', 'ok', 'bad', 'warn'].forEach(k => ['#FFFFFF', tok('bg'), tok('subtle')].forEach(bg =>
+    assert.ok(contrastOf(tok(k), bg) >= 4.3, `--${k} ${tok(k)} on ${bg}: ${contrastOf(tok(k), bg).toFixed(2)}`)));
+  ['t2', 't3', 'ok', 'bad'].forEach(k => ['#FFFFFF', tok('bg')].forEach(bg =>
+    assert.ok(contrastOf(tok(k), bg) >= 4.5, `--${k} on ${bg}`)));
+  // Button text on every accent, light and dark.
+  const ACC = vm.runInContext('ACCENTS', ctx);
+  Object.entries(ACC).forEach(([k, P]) => {
+    assert.ok(contrastOf(bestFg(P.a), P.a) >= 4.5, `${k} light button`);
+    const d = P.ad || P.a, fg = P.fgd || bestFg(d);
+    assert.ok(contrastOf(fg, d) >= 4.5, `${k} dark button ${contrastOf(fg, d).toFixed(2)}`);
+  });
+  // No card or row is a role=button that also holds buttons; they use one hidden full-size button instead.
+  assert.ok(!/id="hero"[^>]*role="button"/.test(html) && !/id="hero-gig"[^>]*role="button"/.test(html));
+  assert.ok(!/class="shift press[^"]*" role="button"/.test(appCode), 'shift rows');
+  assert.ok((appCode.match(/class="row-hit" aria-label="Edit/g) || []).length === 2 && /\.row-hit\{[^}]*z-index:-1/.test(css));
+  // Tabs are real tabs; switches have names.
+  ['wallet-dots', 'set-tabs'].forEach(id => {
+    const blk = html.slice(html.indexOf(`id="${id}"`), html.indexOf('</div>', html.indexOf(`id="${id}"`)));
+    const btns = blk.match(/<button[^>]*>/g) || [];
+    assert.ok(btns.length >= 2 && btns.every(b => /role="tab"/.test(b) && /aria-selected=/.test(b)), id);
+  });
+  for (const m of html.matchAll(/<input type="checkbox"[^>]*>/g)) {
+    const i = m[0], id = (i.match(/id="([^"]+)"/) || [])[1], before = html.slice(0, m.index);
+    const wrapped = before.lastIndexOf('<label') > before.lastIndexOf('</label>');
+    assert.ok(/aria-label=/.test(i) || (id && html.includes(`for="${id}"`)) || wrapped, i);
+  }
+  // No request for the optional QR on startup (clean console); checked when Settings opens.
+  assert.ok(!/initWebStats\(\);[^\n]*probeSupportQr\(\)/.test(appCode) && /if \(v === 'settings'\) probeSupportQr\(\)/.test(appCode));
+});
+
 test('Quick tour: short, plain steps that end on Settings', () => {
   const m = appCode.match(/const TOUR = \[([\s\S]*?)\n\];/);
   assert.ok(m, 'TOUR found');

@@ -183,10 +183,10 @@ if(window.AndroidBridge){
       <div class="wallet-wrap">
         <div class="acct-tabs" id="wallet-dots" role="tablist" aria-label="Accounts">
           <button type="button" class="acct-tab on press" role="tab" aria-selected="true" aria-controls="wallet-carousel" data-wi="0" onclick="slideWallet(0)"><span>Payroll</span><b class="num" id="wt-pay-amt">₱0</b></button>
-          <button type="button" class="acct-tab press" role="tab" aria-selected="false" aria-controls="wallet-carousel" data-wi="1" onclick="slideWallet(1)"><span>Side gigs <em style="font-style:normal;opacity:.7" id="wd-gig-cnt"></em></span><b class="num" id="wt-gig-amt">₱0</b></button>
+          <button type="button" class="acct-tab press" role="tab" aria-selected="false" aria-controls="wallet-carousel" data-wi="1" onclick="slideWallet(1)"><span>Side gigs <em style="font-style:normal" id="wd-gig-cnt"></em></span><b class="num" id="wt-gig-amt">₱0</b></button>
         </div>
         <div class="wallet-carousel" id="wallet-carousel" onscroll="onWalletScroll()">
-          <div class="wallet wallet-slide press" id="hero" role="button" tabindex="0" onclick="go('deductions')">
+          <div class="wallet wallet-slide press" id="hero" onclick="go('deductions')"><button type="button" class="row-hit" aria-label="Open payslip"></button>
             <div class="w-top">
               <div class="w-lbl"><span class="w-live" id="w-live"></span><span id="w-label">Main payroll · 2nd cutoff</span></div>
               <div class="row" style="gap:6px"><button type="button" class="w-action" onclick="event.stopPropagation();go('deductions')">Payslip ›</button><button type="button" class="w-eye" id="eye-btn" onclick="event.stopPropagation();toggleHide()" aria-label="Show or hide amounts"><svg class="ic" id="eye-ic"><use href="#i-eye"/></svg></button></div>
@@ -204,7 +204,7 @@ if(window.AndroidBridge){
             <div class="w-strip"><div><span>Gross</span><b class="num" id="ws-g">₱0.00</b></div><div><span>Deductions</span><b class="num" id="ws-d">₱0.00</b></div><div><span>Hours</span><b class="num" id="ws-h">0h</b></div></div>
           </div>
 
-          <div class="wallet wallet-slide press" id="hero-gig" role="button" tabindex="0" aria-label="Open side gigs" onclick="openGigsFromCard()">
+          <div class="wallet wallet-slide press" id="hero-gig" onclick="openGigsFromCard()"><button type="button" class="row-hit" aria-label="Open side gigs"></button>
             <div class="w-top">
               <div class="w-lbl"><svg class="ic xs"><use href="#i-brief"/></svg><span id="wg-label">Side gigs</span></div>
               <div class="row" style="gap:6px"><button type="button" class="w-action" onclick="event.stopPropagation();openGig()">+ Add gig</button><button type="button" class="w-eye" id="eye-btn-gig" onclick="event.stopPropagation();toggleHide()" aria-label="Show or hide amounts"><svg class="ic" id="eye-ic-gig"><use href="#i-eye"/></svg></button></div>
@@ -629,12 +629,12 @@ if(window.AndroidBridge){
       </div>
 
       <div class="set-tabs" id="set-tabs" role="tablist" aria-label="Settings categories">
-        <button type="button" class="fchip on press" data-sc="all" onclick="filterSettingsCat('all')">All</button>
-        <button type="button" class="fchip press" data-sc="payroll" onclick="filterSettingsCat('payroll')">Payroll</button>
-        <button type="button" class="fchip press" data-sc="budget" onclick="filterSettingsCat('budget')">Budget &amp; Alerts</button>
-        <button type="button" class="fchip press" data-sc="appearance" onclick="filterSettingsCat('appearance')">Appearance</button>
-        <button type="button" class="fchip press" data-sc="security" onclick="filterSettingsCat('security')">Security</button>
-        <button type="button" class="fchip press" data-sc="data" onclick="filterSettingsCat('data')">Data &amp; Updates</button>
+        <button type="button" class="fchip on press" role="tab" aria-selected="true" data-sc="all" onclick="filterSettingsCat('all')">All</button>
+        <button type="button" class="fchip press" role="tab" aria-selected="false" data-sc="payroll" onclick="filterSettingsCat('payroll')">Payroll</button>
+        <button type="button" class="fchip press" role="tab" aria-selected="false" data-sc="budget" onclick="filterSettingsCat('budget')">Budget &amp; Alerts</button>
+        <button type="button" class="fchip press" role="tab" aria-selected="false" data-sc="appearance" onclick="filterSettingsCat('appearance')">Appearance</button>
+        <button type="button" class="fchip press" role="tab" aria-selected="false" data-sc="security" onclick="filterSettingsCat('security')">Security</button>
+        <button type="button" class="fchip press" role="tab" aria-selected="false" data-sc="data" onclick="filterSettingsCat('data')">Data &amp; Updates</button>
       </div>
 
       <div class="desk-grid eq">
@@ -711,15 +711,15 @@ if(window.AndroidBridge){
             <p class="set-subhead">Pay rules</p>
             <div class="setting" style="min-height:40px;border:0;padding:0;margin:0">
               <div><p class="k" style="font-size:13px">Pre-holiday pay (1.3×)</p><p class="d">Only if your company pays 1.3× the day before a holiday.</p></div>
-              <span class="switch"><input type="checkbox" id="set-prehol" onchange="onWorkRulesChange()"><i></i></span>
+              <span class="switch"><input type="checkbox" aria-label="Pre-holiday pay (1.3×)" id="set-prehol" onchange="onWorkRulesChange()"><i></i></span>
             </div>
             <div class="setting" style="min-height:40px">
               <div><p class="k" style="font-size:13px">Split shifts at midnight</p><p class="d">Hours after midnight use the next day’s rate</p></div>
-              <span class="switch"><input type="checkbox" id="set-midsplit" onchange="onWorkRulesChange()"><i></i></span>
+              <span class="switch"><input type="checkbox" aria-label="Split shifts at midnight" id="set-midsplit" onchange="onWorkRulesChange()"><i></i></span>
             </div>
             <div class="setting" style="min-height:40px">
               <div><p class="k" style="font-size:13px">Holiday pay not in basic</p><p class="d">Match what your payslip shows</p></div>
-              <span class="switch"><input type="checkbox" id="set-holexcl" onchange="onWorkRulesChange()"><i></i></span>
+              <span class="switch"><input type="checkbox" aria-label="Holiday pay not in basic" id="set-holexcl" onchange="onWorkRulesChange()"><i></i></span>
             </div>
             <div class="grid2">
               <div>
@@ -744,7 +744,7 @@ if(window.AndroidBridge){
             <p class="set-subhead">Government deductions</p>
             <div class="setting" style="min-height:40px;border:0;padding:0;margin:0">
               <div><p class="k" style="font-size:13px">Auto-compute deductions</p><p class="d">SSS, PhilHealth, Pag-IBIG &amp; tax</p></div>
-              <span class="switch"><input type="checkbox" id="set-autoded" onchange="onSetStatutoryChange()"><i></i></span>
+              <span class="switch"><input type="checkbox" aria-label="Auto-compute deductions" id="set-autoded" onchange="onSetStatutoryChange()"><i></i></span>
             </div>
             <div id="set-stat-opts" class="stack" style="gap:10px">
               <div>
@@ -761,7 +761,7 @@ if(window.AndroidBridge){
               </div>
               <div class="setting" style="min-height:38px;border:0;padding:0;margin:0">
                 <div><p class="k" style="font-size:13px">I earn minimum wage</p><p class="d">No income tax on minimum wage</p></div>
-                <span class="switch"><input type="checkbox" id="set-stat-mwe" onchange="onSetStatutoryChange()"><i></i></span>
+                <span class="switch"><input type="checkbox" aria-label="I earn minimum wage" id="set-stat-mwe" onchange="onSetStatutoryChange()"><i></i></span>
               </div>
             </div>
 
@@ -804,11 +804,11 @@ if(window.AndroidBridge){
             <div class="row between"><span class="chip ok num" id="sb-total">100% ✓</span><button type="button" class="btn primary sm press" id="sb-save" onclick="saveBudgetFromSettings()">Save split</button></div>
 
             <div class="row between" style="margin-top:6px"><p class="set-subhead" style="margin:0">Reminders</p><button type="button" class="btn soft sm press" style="min-height:28px;padding:0 10px;font-size:11.5px" onclick="sendTestNotif()">Test</button></div>
-            <div class="setting" style="border:0;padding:0;margin:0"><div><p class="k">Log-shift reminder</p><p class="d" id="notif-sub">Reminder to log your shift</p></div><span class="switch"><input type="checkbox" id="notif-on" onchange="toggleNotif()"><i></i></span></div>
+            <div class="setting" style="border:0;padding:0;margin:0"><div><p class="k">Log-shift reminder</p><p class="d" id="notif-sub">Reminder to log your shift</p></div><span class="switch"><input type="checkbox" aria-label="Log-shift reminder" id="notif-on" onchange="toggleNotif()"><i></i></span></div>
             <div class="setting"><div><p class="k">Time</p></div><select id="notif-time" class="field" style="width:140px" onchange="saveNotifTime()"></select></div>
-            <div class="setting"><div><p class="k">Bills &amp; dues</p><p class="d" id="due-notif-sub">Bills and dues due today</p></div><span class="switch"><input type="checkbox" id="due-notif-on" onchange="toggleDueNotif()"><i></i></span></div>
+            <div class="setting"><div><p class="k">Bills &amp; dues</p><p class="d" id="due-notif-sub">Bills and dues due today</p></div><span class="switch"><input type="checkbox" aria-label="Bills &amp; dues" id="due-notif-on" onchange="toggleDueNotif()"><i></i></span></div>
             <div class="setting"><div><p class="k">Time</p></div><select id="due-notif-time" class="field" style="width:140px" onchange="saveDueNotifTime()"></select></div>
-            <div class="setting"><div><p class="k">Before planned shifts</p><p class="d">1 hour before a planned shift</p></div><span class="switch"><input type="checkbox" id="plan-nudge-on" onchange="togglePlanNudge()"><i></i></span></div>
+            <div class="setting"><div><p class="k">Before planned shifts</p><p class="d">1 hour before a planned shift</p></div><span class="switch"><input type="checkbox" aria-label="Before planned shifts" id="plan-nudge-on" onchange="togglePlanNudge()"><i></i></span></div>
           </div>
         </details>
 
@@ -843,7 +843,7 @@ if(window.AndroidBridge){
             </div>
             <div class="setting" style="min-height:40px">
               <div><p class="k" style="font-size:13px">Celebrations</p><p class="d">Confetti when you hit a goal</p></div>
-              <span class="switch"><input type="checkbox" id="set-fx" onchange="toggleCelebrationFx()"><i></i></span>
+              <span class="switch"><input type="checkbox" aria-label="Celebrations" id="set-fx" onchange="toggleCelebrationFx()"><i></i></span>
             </div>
             <div class="lottie-box">
               <div class="lottie-stage" id="lottie-preview"></div>
@@ -873,8 +873,8 @@ if(window.AndroidBridge){
               <div class="row" style="gap:8px"><button type="button" class="btn soft sm press" id="lock-main-btn" onclick="lockSetupFlow()">Set PIN</button><button type="button" class="btn ghost sm press hidden" id="lock-remove-btn" onclick="lockRemoveFlow()">Remove</button></div></div>
             <div class="setting hidden" id="lock-fp-row"><div><p class="k">Fingerprint</p><p class="d" id="lock-fp-status">Off</p></div><button type="button" class="btn soft sm press" id="lock-fp-btn" onclick="toggleFingerprint()">Enable</button></div>
             <div class="setting hidden" id="lock-auto-row"><p class="k">Auto-lock after</p><select id="lock-auto" class="field" style="width:140px" onchange="lockSetAuto(this.value)"><option value="0">Immediately</option><option value="30">30 seconds</option><option value="60">1 minute</option><option value="300">5 minutes</option></select></div>
-            <div class="setting hidden" id="lock-widget-row"><div><p class="k">Hide widget amounts</p><p class="d">Hide amounts on home-screen widgets</p></div><span class="switch"><input type="checkbox" id="lock-widget-mask" onchange="toggleWidgetLockMask()"><i></i></span></div>
-            <div class="setting hidden" id="lock-ss-row"><div><p class="k">Allow screenshots</p><p class="d" id="lock-ss-sub">Blocked while PIN is on</p></div><span class="switch"><input type="checkbox" id="lock-ss-toggle" onclick="return onScreenshotToggleClick(event)"><i></i></span></div>
+            <div class="setting hidden" id="lock-widget-row"><div><p class="k">Hide widget amounts</p><p class="d">Hide amounts on home-screen widgets</p></div><span class="switch"><input type="checkbox" aria-label="Hide widget amounts" id="lock-widget-mask" onchange="toggleWidgetLockMask()"><i></i></span></div>
+            <div class="setting hidden" id="lock-ss-row"><div><p class="k">Allow screenshots</p><p class="d" id="lock-ss-sub">Blocked while PIN is on</p></div><span class="switch"><input type="checkbox" aria-label="Allow screenshots" id="lock-ss-toggle" onclick="return onScreenshotToggleClick(event)"><i></i></span></div>
             <p class="note" style="margin:4px 0 0">Forgot your PIN? You will need to erase the app, so keep a backup.</p>
           </div>
         </details>
@@ -922,8 +922,8 @@ if(window.AndroidBridge){
             <p id="upd-diag" class="note hidden"></p>
             <div class="grid2"><button type="button" class="btn soft sm press" id="upd-btn" onclick="checkUpdates(true)">Check for updates</button><a id="upd-rel" href="#" target="_blank" rel="noopener" class="btn ghost sm press">Releases page</a></div>
             <div class="grid2" id="about-row" style="gap:8px"><button type="button" class="btn primary sm press hidden" id="install-btn" style="grid-column:1/-1" onclick="installApp()">Install app</button><button type="button" class="btn soft sm press hidden" id="apk-btn" style="grid-column:1/-1" onclick="getApk()">Download Android app (APK)</button><button type="button" class="btn soft sm press" onclick="shareApp()">Share app</button><button type="button" class="btn soft sm press" onclick="reportProblem()">Report a problem</button><button type="button" class="btn ghost sm press" onclick="openSheet('privacy-sheet')">Privacy</button><button type="button" class="btn ghost sm press hidden" id="support-btn" onclick="openSupport()">Support ☕</button></div>
-            <div class="setting" style="min-height:40px"><div><p class="k" style="font-size:13px">Auto-download updates</p></div><span class="switch"><input type="checkbox" id="upd-auto-dl" onchange="saveUpdOpts()"><i></i></span></div>
-            <div class="setting" id="upd-wifi-row" style="min-height:40px"><div><p class="k" style="font-size:13px">Wi-Fi only</p></div><span class="switch"><input type="checkbox" id="upd-wifi-only" onchange="saveUpdOpts()"><i></i></span></div>
+            <div class="setting" style="min-height:40px"><div><p class="k" style="font-size:13px">Auto-download updates</p></div><span class="switch"><input type="checkbox" id="upd-auto-dl" aria-label="Auto-download updates" onchange="saveUpdOpts()"><i></i></span></div>
+            <div class="setting" id="upd-wifi-row" style="min-height:40px"><div><p class="k" style="font-size:13px">Wi-Fi only</p></div><span class="switch"><input type="checkbox" id="upd-wifi-only" aria-label="Wi-Fi only" onchange="saveUpdOpts()"><i></i></span></div>
             <details class="fold" style="padding-top:10px;border-top:1px solid var(--line)"><summary><span class="k" style="font-weight:600;font-size:13px">Help</span><svg class="ic sm"><use href="#i-d"/></svg></summary>
               <div class="body stack" style="gap:10px"><div><label class="lbl" for="upd-repo">Update source (GitHub owner/name)</label><input id="upd-repo" class="field" style="font-weight:500" autocapitalize="off" autocorrect="off" spellcheck="false" onchange="saveRepo(this.value)"></div>
               
@@ -1149,7 +1149,7 @@ if(window.AndroidBridge){
         <label class="money-field"><span>₱</span><input id="db-paid-amt" type="number" inputmode="decimal" min="0" step="any" placeholder="0.00"></label>
       </div>
       <div><label class="lbl" for="db-note">Item / note (optional)</label><input id="db-note" class="field" style="font-weight:500" placeholder="e.g. Phone case, Groceries, Cash" autocomplete="off"></div>
-      <div class="setting hidden" id="db-settled-row" style="min-height:40px;border:0;padding:0;margin:0"><div><p class="k" style="font-size:13.5px">Marked as settled</p></div><span class="switch"><input type="checkbox" id="db-settled"><i></i></span></div>
+      <div class="setting hidden" id="db-settled-row" style="min-height:40px;border:0;padding:0;margin:0"><div><p class="k" style="font-size:13.5px">Marked as settled</p></div><span class="switch"><input type="checkbox" aria-label="Marked as settled" id="db-settled"><i></i></span></div>
       <div class="row"><button type="button" class="btn ghost press hidden" id="db-del" onclick="deleteDebtFromSheet()" aria-label="Delete item"><svg class="ic sm"><use href="#i-trash"/></svg></button><button type="button" class="btn primary press grow" id="db-save" onclick="saveDebt()">Save</button></div>
     </div>
   </div>
@@ -1200,7 +1200,7 @@ if(window.AndroidBridge){
   <div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>
     <div class="sheet-h"><div><h2 class="sheet-t" id="bk-title">Back up</h2><p class="card-s" id="bk-sub"></p></div><button type="button" class="icon-btn press" onclick="closeSheet('backup-sheet')" aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button></div>
     <div id="bk-enc-wrap" class="enc-box hidden">
-      <div class="setting" style="min-height:34px;border:0;padding:0;margin:0"><div><p class="k" style="font-size:13px">Encrypt backup (.spbackup)</p><p class="d">Locked with a passphrase</p></div><span class="switch"><input type="checkbox" id="bk-enc-on" onchange="toggleBkEncrypt()"><i></i></span></div>
+      <div class="setting" style="min-height:34px;border:0;padding:0;margin:0"><div><p class="k" style="font-size:13px">Encrypt backup (.spbackup)</p><p class="d">Locked with a passphrase</p></div><span class="switch"><input type="checkbox" aria-label="Encrypt backup (.spbackup)" id="bk-enc-on" onchange="toggleBkEncrypt()"><i></i></span></div>
       <div id="bk-enc-fields" class="stack hidden" style="gap:8px">
         <input id="bk-pass" type="password" class="field" placeholder="Enter passphrase (min 4 chars)" autocomplete="new-password">
         <input id="bk-pass2" type="password" class="field" placeholder="Confirm passphrase" autocomplete="new-password">
