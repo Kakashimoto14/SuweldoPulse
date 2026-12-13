@@ -1,19 +1,19 @@
-# SweldoPulse v2.13.2 — Shorter tour, APK download on the website, disclaimer, cleaner screens
+# SweldoPulse v2.13.3 — Save always visible, clearer presets, pay re-checked
 
 ## Building & Publishing via GitHub Actions (Recommended)
 Repo: `https://github.com/Kakashimoto14/SuweldoPulse`
 
 1. Extract `SweldoPulse_v2_13_2_Source_and_Build_Kit.zip` into your local `SuweldoPulse` repo. Your private `signing/sweldopulse.jks` is not in the zip, so it stays as it is.
-2. Run the unit tests locally, then push and tag `v2.13.2`:
+2. Run the unit tests locally, then push and tag `v2.13.3`:
    ```sh
    node scripts/test_engine.js
    git add -A
-   git commit -m "v2.13.2: shorter tour, APK download on the website, disclaimer"
+   git commit -m "v2.13.3: Save always visible, preset fix, audit"
    git push origin main
-   git tag v2.13.2
-   git push origin v2.13.2
+   git tag v2.13.3
+   git push origin v2.13.3
    ```
-3. GitHub Actions runs the **Engine Unit Tests** (38 tests) first. It then builds and signs `SweldoPulse-v2.13.2.apk` for **Android 16 (API 36)** with `aapt2`, `d8`, `zipalign` and `apksigner` (no Gradle), and attaches it to the `v2.13.2` GitHub Release, plus a copy named `SweldoPulse.apk` so `https://suweldopulse.vercel.app/android` always downloads the latest app.
+3. GitHub Actions runs the **Engine Unit Tests** (39 tests) first. It then builds and signs `SweldoPulse-v2.13.3.apk` for **Android 16 (API 36)** with `aapt2`, `d8`, `zipalign` and `apksigner` (no Gradle), and attaches it to the `v2.13.3` GitHub Release, plus a copy named `SweldoPulse.apk` so `https://suweldopulse.vercel.app/android` always downloads the latest app.
 4. Pull requests to `main` now run the tests automatically. APKs are built only for tags.
 
 ## Play Protect "Scan app" prompt

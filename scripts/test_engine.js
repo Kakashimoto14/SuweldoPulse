@@ -553,6 +553,18 @@ test('Screen polish: short day types, holiday line named right, solid bottom bar
   (css.match(/--nav:[^;}]+/g) || []).forEach(v => assert.ok(!/rgba/.test(v), v));
 });
 
+test('Log shift sheet: Save pinned in view, presets light up only on a match', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(ROOT, 'app.css'), 'utf8');
+  const foot = html.slice(html.indexOf('id="m-foot"'), html.indexOf('id="m-gig-form"'));
+  assert.ok(/id="m-save"|saveShift\(/.test(foot), 'Save sits in the pinned footer');
+  assert.ok(/id="m-gross"/.test(foot), 'pay preview sits next to Save');
+  assert.ok(/id="g-foot"/.test(html), 'gig form has a pinned footer too');
+  assert.ok(/\.sheet-foot\{[^}]*position:sticky/.test(css), 'footer is sticky');
+  assert.ok(!/class="fchip on" data-pi/.test(appCode) && !/pin-chip on/.test(appCode), 'pinned presets are not drawn as selected');
+  assert.ok(/function syncPresetChips\(/.test(appCode) && /p\.start === t\.start && p\.end === t\.end/.test(appCode), 'highlight follows the times');
+});
+
 test('Quick tour: short, plain steps that end on Settings', () => {
   const m = appCode.match(/const TOUR = \[([\s\S]*?)\n\];/);
   assert.ok(m, 'TOUR found');

@@ -718,3 +718,15 @@ details.set-group>.sg-body{padding:0 14px 14px;border-top:1px solid var(--line);
 .inst-banner{gap:8px}
 .inst-banner #ib-apk{padding:0 10px}
 @media (max-width:374px){.inst-banner .ib-ic{display:none}}
+
+/* Log shift / gig: pay + Save stay pinned at the bottom of the sheet (no scrolling to find Save) */
+.sheet-foot{--fb:calc(16px + var(--safe-b));position:sticky;bottom:calc(var(--fb) * -1);z-index:3;display:flex;flex-direction:column;gap:10px;margin:0 calc(var(--pad) * -1) calc(var(--fb) * -1);padding:10px var(--pad) var(--fb);background:var(--card);border-top:1px solid var(--line);box-shadow:0 -8px 18px -12px rgba(0,0,0,.25)}
+.sheet-foot .preview{padding:8px 12px}
+.sheet-foot .preview .big{font-size:20px}
+.sheet-foot #m-cut{font-size:11.5px;line-height:1.35;color:var(--t2)}
+.sheet-foot .btn{min-height:48px}
+@media (min-width:768px){.sheet-foot{--pad:20px;--fb:18px}}
+/* Pinned presets look pinned, not selected. The chip that matches the form is the selected one. */
+.fchip.pin-chip{border-color:var(--accent-soft-border);color:var(--accent-text);background:var(--accent-soft)}
+.fchip.pin-chip.on,.fchip.on{background:var(--accent);border-color:var(--accent);color:var(--btn-primary-fg)}
+.pin-ic{font-size:10px;opacity:.8}

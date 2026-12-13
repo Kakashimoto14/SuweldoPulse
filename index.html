@@ -143,7 +143,7 @@ if(window.AndroidBridge){
       <button type="button" class="sb-it press" id="sb-settings" onclick="go('settings')"><svg class="ic sm"><use href="#i-sliders"/></svg>Settings</button>
     </nav>
     <div class="sb-foot">
-      <span class="num" id="sb-ver">v2.13.2</span>
+      <span class="num" id="sb-ver">v2.13.3</span>
       <button type="button" class="link" style="padding:2px 4px;font-size:11.5px" onclick="showWhatsNew()">What's new</button>
     </div>
   </aside>
@@ -909,7 +909,7 @@ if(window.AndroidBridge){
         <details class="set-group" id="sg-updates" data-scat="data" open>
           <summary>
             <span class="sg-ic"><svg class="ic sm"><use href="#i-sliders"/></svg></span>
-            <div class="grow" style="min-width:0"><p class="card-t">App &amp; updates</p><p class="card-s num" id="ver-label">Version 2.13.2</p></div>
+            <div class="grow" style="min-width:0"><p class="card-t">App &amp; updates</p><p class="card-s num" id="ver-label">Version 2.13.3</p></div>
             <span class="chip mute" id="upd-badge">Ready</span>
           </summary>
           <div class="sg-body" style="padding-top:12px">
@@ -995,8 +995,10 @@ if(window.AndroidBridge){
         </div>
       </details>
       <div class="hidden" id="m-rate-box"><div class="row between"><label class="lbl" for="m-rate" style="margin:0">Shift hourly rate override</label><button type="button" class="link" style="padding:0;font-size:12px" onclick="resetShiftRate()">Use default</button></div><label class="money-field" style="margin-top:6px"><span>₱</span><input id="m-rate" type="number" inputmode="decimal" step="0.01" min="0" oninput="updatePreview()"><span>/hr</span></label></div>
+      <div class="sheet-foot" id="m-foot">
       <div class="preview"><div><div class="row" style="gap:6px"><p class="eyebrow" style="color:inherit;opacity:.75" id="m-gross-lbl">Gross pay</p><button type="button" class="rate-pill press" id="m-rate-btn" onclick="toggleShiftRateBox()">₱73.75/hr</button></div><p class="big num" id="m-gross">₱0.00</p></div><div style="text-align:right;font-size:12px" class="num" id="m-cut"></div></div>
       <div class="row"><button type="button" class="btn ghost press hidden" id="m-del" onclick="deleteFromSheet()" aria-label="Delete shift"><svg class="ic sm"><use href="#i-trash"/></svg></button><button type="button" class="btn primary press grow" id="m-save" onclick="saveShift()">Save shift</button></div>
+      </div>
     </div>
 
     <div id="m-gig-form" class="stack hidden" style="gap:14px">
@@ -1012,7 +1014,7 @@ if(window.AndroidBridge){
       <div><label class="lbl" for="g-title">Event / description (optional)</label><input id="g-title" class="field" style="font-weight:500" placeholder="e.g. Weekend event, Website fix" autocomplete="off"></div>
       <div><label class="lbl">Payment status</label><div class="seg" id="g-status"><button type="button" data-gs="paid" class="on" onclick="setGigStatus('paid')">Paid</button><button type="button" data-gs="pending" onclick="setGigStatus('pending')">Pending</button></div></div>
       <div class="hidden" id="g-due-wrap"><label class="lbl" for="g-due">Expected payout date (optional)</label><input type="date" id="g-due" class="field"></div>
-      <div class="row"><button type="button" class="btn ghost press hidden" id="g-del" onclick="deleteGigFromSheet()" aria-label="Delete gig"><svg class="ic sm"><use href="#i-trash"/></svg></button><button type="button" class="btn primary press grow" id="g-save" onclick="saveGig()">Save side gig</button></div>
+      <div class="sheet-foot" id="g-foot"><div class="row"><button type="button" class="btn ghost press hidden" id="g-del" onclick="deleteGigFromSheet()" aria-label="Delete gig"><svg class="ic sm"><use href="#i-trash"/></svg></button><button type="button" class="btn primary press grow" id="g-save" onclick="saveGig()">Save side gig</button></div></div>
     </div>
   </div>
 </div>
@@ -1280,7 +1282,7 @@ if(window.AndroidBridge){
 
 <div id="whatsnew-sheet" class="scrim" onclick="if(event.target===this)closeSheet('whatsnew-sheet')">
   <div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>
-    <div class="sheet-h"><div><h2 class="sheet-t">What's new in <span id="wn-ver">2.13.2</span></h2><p class="card-s" id="wn-sub">Easier to start</p></div><button type="button" class="icon-btn press" onclick="closeSheet('whatsnew-sheet')" aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button></div>
+    <div class="sheet-h"><div><h2 class="sheet-t">What's new in <span id="wn-ver">2.13.3</span></h2><p class="card-s" id="wn-sub">Easier to start</p></div><button type="button" class="icon-btn press" onclick="closeSheet('whatsnew-sheet')" aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button></div>
     <div class="stack" id="wn-list" style="gap:11px;font-size:13.5px"></div>
     <div class="grid2" style="margin-top:16px">
       <button type="button" class="btn soft press" onclick="closeSheet('whatsnew-sheet');setTimeout(()=>startTour(),180)">Quick tour</button>
