@@ -363,7 +363,7 @@ html.card-obsidian .spark-tip,html.card-tinted .spark-tip{background:#F8FAFC;col
 .exp-row{display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:13px;background:var(--card);border:1px solid var(--line)}
 .exp-dot{width:8px;height:8px;border-radius:99px;flex:none}
 .bill-row{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:var(--subtle);border:1px solid var(--line)}
-.bill-row.paid{opacity:.6}
+.bill-row.paid .grow p:first-child{color:var(--t2);text-decoration:line-through;text-decoration-color:var(--t3)}
 .due-card,.vault-card{padding:13px 14px;border-radius:16px;background:var(--card);border:1px solid var(--line);display:flex;flex-direction:column;gap:8px;box-shadow:var(--shadow)}
 .due-card.settled{opacity:.54}
 .due-meta{display:flex;align-items:center;justify-content:space-between;padding-top:8px;border-top:1px solid var(--line);font-size:12px}
@@ -497,7 +497,7 @@ html.lite .card,html.lite .wallet,html.lite .qa-ic,html.lite .pin-key,html.lite 
 
 /* ---------- Hover States for Mouse / Laptop Users ---------- */
 @media (hover:hover){
-  .btn.primary:hover{opacity:.92}
+  @media (hover:hover){.btn.primary:hover{box-shadow:0 0 0 3px var(--accent-glow)}}
   .btn.soft:hover,.btn.ghost:hover,.fchip:hover,.schip:hover,.icon-btn:hover,.shift:hover,.sb-it:hover,.qa-i:hover .qa-ic{border-color:var(--t3)}
   .bs-tile:hover{background:var(--subtle)}
   .trash:hover{background:var(--bad-soft);color:var(--bad)}
