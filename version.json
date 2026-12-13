@@ -1,7 +1,7 @@
 {
-  "version": "2.13.3",
+  "version": "2.13.4",
   "apkUrl": "https://github.com/Kakashimoto14/SuweldoPulse/releases/latest",
-  "apkName": "SweldoPulse-v2.13.3.apk",
+  "apkName": "SweldoPulse-v2.13.4.apk",
   "apkSize": "Latest Build",
-  "notes": "SweldoPulse 2.13.3: Save is always visible when you log a shift, presets show what you picked, undo for presets, pay re-checked."
+  "notes": "SweldoPulse 2.13.4: Save always visible when you log a shift, presets show what you picked, clearer text, works with screen readers."
 }

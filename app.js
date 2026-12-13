@@ -1,4 +1,4 @@
-const APP_VERSION = '2.13.3';
+const APP_VERSION = '2.13.4';
 const DEFAULT_REPO = 'Kakashimoto14/SuweldoPulse';
 const SHIFTS_KEY = 'sweldo_pulse_shifts_v2', SETTINGS_KEY = 'sweldo_pulse_settings_v2', GIGS_KEY = 'sweldo_pulse_gigs_v1', EXP_KEY = 'sweldo_pulse_expenses_v1', DEBTS_KEY = 'sweldo_pulse_debts_v1', LOCK_KEY = 'sweldo_pulse_lock_v1', BK_KEY = 'sweldo_pulse_last_backup', TOUR_KEY = 'sweldo_pulse_tour_done_v1';
 const $ = id => document.getElementById(id), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -4834,13 +4834,13 @@ function initBrand() {
   setTimeout(dismissSplash, matchMedia('(prefers-reduced-motion: reduce)').matches ? 500 : 1300);
 }
 const RELEASE_NOTES = {
-  version: '2.13.3',
-  sub: 'Logging a shift is easier',
+  version: '2.13.4',
+  sub: 'Easier to read and use',
   items: [
-    ['Save is always visible', 'ok', 'Pay and Save stay at the bottom. No more scrolling down.'],
-    ['Presets show what you picked', '', 'A preset lights up only when it matches your times.'],
-    ['Undo for presets', '', 'Removed one by mistake? Tap Undo.'],
-    ['Pay checked again', '', 'Every rate, deduction and total was re-tested.']
+    ['Save is always visible', 'ok', 'Pay and Save stay at the bottom when you log a shift.'],
+    ['Presets show what you picked', '', 'A preset lights up only when it matches. Undo if you remove one.'],
+    ['Clearer text', '', 'Small gray, green and amber text is darker and easier to read.'],
+    ['Works with screen readers', '', 'Every switch, tab and card now says what it is.']
   ]
 };
 
