@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sweldopulse-v2132';
+const CACHE_NAME = 'sweldopulse-v2133';
 const ASSETS = [
   './',
   './index.html',

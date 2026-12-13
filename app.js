@@ -1,4 +1,4 @@
-const APP_VERSION = '2.13.2';
+const APP_VERSION = '2.13.3';
 const DEFAULT_REPO = 'Kakashimoto14/SuweldoPulse';
 const SHIFTS_KEY = 'sweldo_pulse_shifts_v2', SETTINGS_KEY = 'sweldo_pulse_settings_v2', GIGS_KEY = 'sweldo_pulse_gigs_v1', EXP_KEY = 'sweldo_pulse_expenses_v1', DEBTS_KEY = 'sweldo_pulse_debts_v1', LOCK_KEY = 'sweldo_pulse_lock_v1', BK_KEY = 'sweldo_pulse_last_backup', TOUR_KEY = 'sweldo_pulse_tour_done_v1';
 const $ = id => document.getElementById(id), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -2375,6 +2375,7 @@ function updatePreview() {
   const ltTxt = v.lateMin > 0 ? ` · −${v.lateMin}m late` : '';
   setText($('shift-hint'), modalStatus === 'cancelled' ? 'Excluded from pay & hours (kept in log history)' : (v.r ? `${fh(v.r.reg)} reg · ${fh(v.r.nd)} ND · ${fh(v.r.ot)} OT${ltTxt}${spTxt}` : 'End time must differ from start time'));
   const P = periodOf(v.date); setText($('m-cut'), `${P.badge}\n${P.label}`); $('m-cut').style.whiteSpace = 'pre-line';
+  syncPresetChips();
 }
 // Shifts saved with an unusual multiplier (e.g. imported) still show the right day type when edited.
 function ensureMultOption(m) {
@@ -2548,18 +2549,31 @@ function renderPresets() {
   pinned.forEach((p, idx) => {
     const pi = _presetItems.push({ start: p.start, end: p.end, brk: p.brk || 0, label: p.label || '' }) - 1;
     const txt = p.label ? `${p.label} · ${shortT(p.start)}–${shortT(p.end)}` : `${shortT(p.start)}–${shortT(p.end)}`;
-    h += `<button type="button" class="fchip on pin-chip" onclick="applyPresetItem(${pi})"><span>${esc(txt)}</span><span class="pin-x" role="button" tabindex="0" aria-label="Remove preset" onclick="event.stopPropagation();removePreset(${idx})">×</span></button>`;
+    h += `<button type="button" class="fchip pin-chip" data-pi="${pi}" onclick="applyPresetItem(${pi})"><span class="pin-ic" aria-hidden="true">📌</span><span>${esc(txt)}</span><span class="pin-x" role="button" tabindex="0" aria-label="Remove preset" onclick="event.stopPropagation();removePreset(${idx})">×</span></button>`;
   });
   learned.forEach(p => {
     const pi = _presetItems.push({ start: p.start, end: p.end, brk: p.brk || 0, label: p.label || '' }) - 1;
     const txt = p.label ? `${p.label} · ${shortT(p.start)}–${shortT(p.end)}` : `${shortT(p.start)}–${shortT(p.end)}`;
-    h += `<button type="button" class="fchip" onclick="applyPresetItem(${pi})">${esc(txt)}</button>`;
+    h += `<button type="button" class="fchip" data-pi="${pi}" onclick="applyPresetItem(${pi})">${esc(txt)}</button>`;
   });
-  h += `<button type="button" class="fchip" onclick="preset('14:00','18:00','4h shift',0,false)">4h</button>` +
-       `<button type="button" class="fchip" onclick="preset('16:00','22:00','6h shift',0,false)">6h</button>` +
-       `<button type="button" class="fchip" onclick="preset('08:00','17:00','8h + 1h break',60,false)">8h + break</button>` +
+  [['14:00', '18:00', '4h shift', 0, '4h'], ['16:00', '22:00', '6h shift', 0, '6h'], ['08:00', '17:00', '8h + 1h break', 60, '8h + break']].forEach(([a, b, l, k, t]) => {
+    const pi = _presetItems.push({ start: a, end: b, brk: k, label: '', generic: true }) - 1;
+    h += `<button type="button" class="fchip" data-pi="${pi}" onclick="preset('${a}','${b}','${l}',${k},false)">${t}</button>`;
+  });
+  h +=
        `<button type="button" class="fchip" onclick="extendEnd(1)" style="color:var(--accent-text);border-color:var(--accent-soft-border);background:var(--accent-soft)">+1h</button>`;
-  setHTML(box, h);
+  setHTML(box, h); syncPresetChips();
+}
+// A preset chip is highlighted only when the form really matches it (times, break and, if it has one, its label).
+function syncPresetChips() {
+  const box = $('m-presets'); if (!box || !$('m-note')) return;
+  let t; try { t = modalTimes(); } catch (e) { return; }
+  const note = ($('m-note').value || '').trim().toLowerCase();
+  box.querySelectorAll('[data-pi]').forEach(b => {
+    const p = _presetItems[+b.dataset.pi];
+    const on = !!p && p.start === t.start && p.end === t.end && (p.brk || 0) === (modalBrk || 0) && (p.generic || !p.label || p.label.toLowerCase() === note);
+    b.classList.toggle('on', on);
+  });
 }
 function pinCurrentPreset() {
   const start = $('m-start').value, end = $('m-end').value;
@@ -2574,7 +2588,8 @@ function pinCurrentPreset() {
 }
 function removePreset(idx) {
   if (!Array.isArray(settings.customPresets)) return;
-  settings.customPresets.splice(idx, 1); persistSettings(); renderPresets(); toast('Preset removed');
+  const [gone] = settings.customPresets.splice(idx, 1); persistSettings(); renderPresets();
+  toast('Preset removed', { label: 'Undo', fn: () => { settings.customPresets.splice(idx, 0, gone); persistSettings(); renderPresets(); } });
 }
 function renderStationChips() {
   const box = $('m-stations'); if (!box) return;
@@ -2586,7 +2601,7 @@ function renderStationChips() {
   setHTML(box, list.map((n, i) => `<button type="button" class="schip press" data-st="${esc(n.toLowerCase())}" onclick="pickStationIdx(${i})">${esc(n)}</button>`).join(''));
   syncStationHighlight();
 }
-function syncStationHighlight() { const v = ($('m-note').value || '').trim().toLowerCase(); $$('#m-stations .schip').forEach(b => b.classList.toggle('on', b.dataset.st === v)); }
+function syncStationHighlight() { const v = ($('m-note').value || '').trim().toLowerCase(); $$('#m-stations .schip').forEach(b => b.classList.toggle('on', b.dataset.st === v)); syncPresetChips(); }
 function preset(a, b, label, brk, forceLabel) { if ($('m-start-ex')) $('m-start-ex').value = a; if ($('m-end-ex')) $('m-end-ex').value = b; ensureTimeOpt($('m-start'), a); ensureTimeOpt($('m-end'), b); if (forceLabel || !$('m-note').value) $('m-note').value = label || ''; syncStationHighlight(); setBreak(brk || 0); }
 function extendEnd(h) { const curEnd = modalTimes().end; const n = (tmin(curEnd) + h * 60) % 1440; const nv = `${p2(Math.floor(n / 60))}:${p2(n % 60)}`; if ($('m-end-ex')) $('m-end-ex').value = nv; if (!ui.exactTime) ensureTimeOpt($('m-end'), nv); updatePreview(); toast(`End time +${h}h`); }
 function intervalOf(date, start, end) {
@@ -4810,12 +4825,13 @@ function initBrand() {
   setTimeout(dismissSplash, matchMedia('(prefers-reduced-motion: reduce)').matches ? 500 : 1300);
 }
 const RELEASE_NOTES = {
-  version: '2.13.2',
-  sub: 'Easier to start',
+  version: '2.13.3',
+  sub: 'Logging a shift is easier',
   items: [
-    ['Shorter tour', 'ok', '5 quick tips. Replay it in Settings anytime.'],
-    ['Android app on the website', '', 'New users can download the app file straight from the site.'],
-    ['Cleaner screens', '', 'Shorter day types, clearer holiday pay line, solid bottom bar.']
+    ['Save is always visible', 'ok', 'Pay and Save stay at the bottom. No more scrolling down.'],
+    ['Presets show what you picked', '', 'A preset lights up only when it matches your times.'],
+    ['Undo for presets', '', 'Removed one by mistake? Tap Undo.'],
+    ['Pay checked again', '', 'Every rate, deduction and total was re-tested.']
   ]
 };
 
