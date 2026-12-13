@@ -51,8 +51,10 @@ Fixed in this release:
 
 | | Performance | Accessibility | Best practices | SEO |
 |---|---|---|---|---|
-| Mobile | see release notes | | | |
-| Desktop | | | | |
+| Mobile | 77 | **100** (was 91) | 96 (was 93) | 100 |
+| Desktop | 97 | **100** (was 96) | **100** (was 96) | 100 |
+
+Mobile best practices is 96 only because of Lighthouse's "font size" hint. About half the text is 11px labels, which is the minimum label size in Material and Apple's guidelines, and pinch-zoom is allowed. Making every label bigger would crowd the rings and strips on 320px phones, so this stays as it is.
 
 Vercel adds Brotli compression in production (about 414 KB less to download), which raises the performance score.
 The console is clean on load: the optional GCash QR is now checked only when Settings opens.
