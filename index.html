@@ -182,11 +182,11 @@ if(window.AndroidBridge){
 
       <div class="wallet-wrap">
         <div class="acct-tabs" id="wallet-dots" role="tablist" aria-label="Accounts">
-          <button type="button" class="acct-tab on press" data-wi="0" onclick="slideWallet(0)"><span>Payroll</span><b class="num" id="wt-pay-amt">₱0</b></button>
-          <button type="button" class="acct-tab press" data-wi="1" onclick="slideWallet(1)"><span>Side gigs <em style="font-style:normal;opacity:.7" id="wd-gig-cnt"></em></span><b class="num" id="wt-gig-amt">₱0</b></button>
+          <button type="button" class="acct-tab on press" role="tab" aria-selected="true" aria-controls="wallet-carousel" data-wi="0" onclick="slideWallet(0)"><span>Payroll</span><b class="num" id="wt-pay-amt">₱0</b></button>
+          <button type="button" class="acct-tab press" role="tab" aria-selected="false" aria-controls="wallet-carousel" data-wi="1" onclick="slideWallet(1)"><span>Side gigs <em style="font-style:normal;opacity:.7" id="wd-gig-cnt"></em></span><b class="num" id="wt-gig-amt">₱0</b></button>
         </div>
         <div class="wallet-carousel" id="wallet-carousel" onscroll="onWalletScroll()">
-          <div class="wallet wallet-slide press" id="hero" role="button" tabindex="0" aria-label="Open payslip for this cutoff" onclick="go('deductions')">
+          <div class="wallet wallet-slide press" id="hero" role="button" tabindex="0" onclick="go('deductions')">
             <div class="w-top">
               <div class="w-lbl"><span class="w-live" id="w-live"></span><span id="w-label">Main payroll · 2nd cutoff</span></div>
               <div class="row" style="gap:6px"><button type="button" class="w-action" onclick="event.stopPropagation();go('deductions')">Payslip ›</button><button type="button" class="w-eye" id="eye-btn" onclick="event.stopPropagation();toggleHide()" aria-label="Show or hide amounts"><svg class="ic" id="eye-ic"><use href="#i-eye"/></svg></button></div>
@@ -263,7 +263,7 @@ if(window.AndroidBridge){
         </div>
 
         <div class="desk-col">
-          <button type="button" class="card bcard press" onclick="go('budget')" aria-label="Open budget plan">
+          <button type="button" class="card bcard press" onclick="go('budget')">
             <div class="row between"><div class="row" style="gap:8px"><span class="bc-ic"><svg class="ic"><use href="#i-pie"/></svg></span><div><span class="card-t">Budget plan</span><p class="card-s num hidden" id="bc-tot-line" style="margin-top:0"></p></div></div><span class="chip ok num" id="bc-save">Save ₱0.00</span></div>
             <div class="stackbar" style="margin-top:12px"><i class="c-needs" id="bc-bn"></i><i class="c-wants" id="bc-bw"></i><i class="c-save" id="bc-bs"></i></div>
             <div class="bc-cols">

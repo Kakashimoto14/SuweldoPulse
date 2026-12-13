@@ -55,7 +55,7 @@ const ACCENTS = {
   wine: { a: '#881337', ad: '#C5285A', h: '#6B0F2B', sl: '#FFF0F4', bl: '#F3BFCD', tl: '#881337', sd: 'rgba(197,40,90,.18)', bd: 'rgba(220,70,120,.34)', td: '#FDA4AF', g: 'rgba(136,19,55,.26)', w1: '#4D1429', w2: '#360D1D', w3: '#210711', lg: 'rgba(197,40,90,.18)', cl: '#9F1239', cd: '#FB7185' },
   teal: { a: '#0F766E', ad: '#14B8A6', h: '#115E59', sl: '#E6F7F5', bl: '#B3E0DB', tl: '#0F766E', sd: 'rgba(20,184,166,.16)', bd: 'rgba(20,184,166,.34)', td: '#5EEAD4', g: 'rgba(15,118,110,.26)', w1: '#103F3D', w2: '#0B2D2C', w3: '#061C1B', lg: 'rgba(20,184,166,.16)', cl: '#0F766E', cd: '#2DD4BF' },
   plum: { a: '#581C87', ad: '#8B5CF6', h: '#4A1773', sl: '#F5ECFD', bl: '#DDBFF3', tl: '#581C87', sd: 'rgba(139,92,246,.16)', bd: 'rgba(139,92,246,.34)', td: '#C4B5FD', g: 'rgba(88,28,135,.26)', w1: '#351952', w2: '#241138', w3: '#150922', lg: 'rgba(139,92,246,.18)', cl: '#6D28D9', cd: '#A78BFA' },
-  indigo: { a: '#4F46E5', ad: '#6366F1', h: '#4338CA', sl: '#EEF2FF', bl: '#C7D2FE', tl: '#4338CA', sd: 'rgba(99,102,241,.16)', bd: 'rgba(99,102,241,.34)', td: '#A5B4FC', g: 'rgba(79,70,229,.24)', w1: '#23265A', w2: '#171A40', w3: '#0E1029', lg: 'rgba(99,102,241,.18)', cl: '#4F46E5', cd: '#818CF8' },
+  indigo: { a: '#4F46E5', ad: '#5F62F0', h: '#4338CA', sl: '#EEF2FF', bl: '#C7D2FE', tl: '#4338CA', sd: 'rgba(99,102,241,.16)', bd: 'rgba(99,102,241,.34)', td: '#A5B4FC', g: 'rgba(79,70,229,.24)', w1: '#23265A', w2: '#171A40', w3: '#0E1029', lg: 'rgba(99,102,241,.18)', cl: '#4F46E5', cd: '#818CF8' },
   purple: { a: '#7C3AED', ad: '#A855F7', h: '#6D28D9', sl: '#F5F3FF', bl: '#DDD6FE', tl: '#6D28D9', sd: 'rgba(168,85,247,.16)', bd: 'rgba(168,85,247,.34)', td: '#D8B4FE', g: 'rgba(124,58,237,.24)', w1: '#361A5C', w2: '#251142', w3: '#150928', lg: 'rgba(168,85,247,.18)', cl: '#7C3AED', cd: '#C084FC' },
   rose: { a: '#E11D48', ad: '#F43F5E', h: '#BE123C', sl: '#FFF1F2', bl: '#FECDD3', tl: '#BE123C', sd: 'rgba(244,63,94,.16)', bd: 'rgba(244,63,94,.34)', td: '#FDA4AF', g: 'rgba(225,29,72,.24)', w1: '#521527', w2: '#3B0E1C', w3: '#240811', lg: 'rgba(244,63,94,.18)', cl: '#E11D48', cd: '#FB7185' },
   amber: { a: '#D97706', ad: '#F59E0B', h: '#B45309', sl: '#FFFBEB', bl: '#FDE68A', tl: '#B45309', sd: 'rgba(245,158,11,.16)', bd: 'rgba(245,158,11,.34)', td: '#FCD34D', g: 'rgba(217,119,6,.24)', w1: '#4A2C0A', w2: '#331E07', w3: '#1F1204', lg: 'rgba(245,158,11,.16)', cl: '#D97706', cd: '#FBBF24' },
@@ -289,6 +289,9 @@ function setCardStyle(mode) {
   const names = { surface: 'Surface (clean banking)', obsidian: 'Obsidian (dark card)', tinted: 'Tinted (matte accent)' };
   toast(`Card finish: ${names[settings.cardStyle]}`);
 }
+const _lum = h => { const c = [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16) / 255).map(v => v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+const contrastOf = (a, b) => { const x = _lum(a), y = _lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+const bestFg = bg => /^#[0-9a-f]{6}$/i.test(bg || '') && contrastOf('#FFFFFF', bg) < 4.5 && contrastOf('#0B0D12', bg) > contrastOf('#FFFFFF', bg) ? '#0B0D12' : '#FFFFFF';
 function applyTheme(first) {
   const tsvg = document.querySelector('.theme-svg');
   if (first && tsvg) { tsvg.classList.add('no-t'); requestAnimationFrame(() => requestAnimationFrame(() => tsvg.classList.remove('no-t'))); }
@@ -297,7 +300,8 @@ function applyTheme(first) {
   root.classList.toggle('dark', dark); root.classList.toggle('amoled', settings.themeMode === 'amoled');
   root.classList.toggle('card-obsidian', cs === 'obsidian'); root.classList.toggle('card-tinted', cs === 'tinted');
   st.setProperty('--accent', dark && P.ad ? P.ad : P.a); st.setProperty('--accent-hover', P.h);
-  st.setProperty('--btn-primary-fg', (dark && P.fgd) ? P.fgd : '#FFFFFF');
+  // Button text: white or near-black, whichever reads better on this accent (WCAG AA, 4.5:1).
+  st.setProperty('--btn-primary-fg', (dark && P.fgd) ? P.fgd : bestFg(dark && P.ad ? P.ad : P.a));
   st.setProperty('--accent-soft', dark ? P.sd : P.sl); st.setProperty('--accent-soft-border', dark ? P.bd : P.bl);
   st.setProperty('--accent-text', dark ? P.td : P.tl); st.setProperty('--accent-glow', P.g);
   const darkChart = dark || cs === 'obsidian';
@@ -979,6 +983,7 @@ function go(v) {
     window.scrollTo(0, 0);
   }
   curView = v; renderView(v);
+  if (v === 'settings') probeSupportQr();
   const pill = $('nav-pill');
   if (m[3] >= 0) pill.style.transform = `translate3d(${m[3] * 100}%,0,0)`;
   pill.style.opacity = m[3] >= 0 ? '' : '0';
@@ -1166,14 +1171,14 @@ function slideWallet(idx) {
   const c = $('wallet-carousel'); if (!c) return;
   _walletIdx = idx ? 1 : 0;
   c.scrollTo({ left: _walletIdx * (c.clientWidth + 10), behavior: 'smooth' });
-  $$('#wallet-dots .acct-tab').forEach(b => b.classList.toggle('on', +b.dataset.wi === _walletIdx));
+  $$('#wallet-dots .acct-tab').forEach(b => { const on = +b.dataset.wi === _walletIdx; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
 }
 function onWalletScroll() {
   const c = $('wallet-carousel'); if (!c || !c.clientWidth) return;
   const idx = c.scrollLeft > c.clientWidth * 0.45 ? 1 : 0;
   if (idx !== _walletIdx) {
     _walletIdx = idx;
-    $$('#wallet-dots .acct-tab').forEach(b => b.classList.toggle('on', +b.dataset.wi === _walletIdx));
+    $$('#wallet-dots .acct-tab').forEach(b => { const on = +b.dataset.wi === _walletIdx; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
   }
 }
 function openGigsFromCard() {
@@ -3517,7 +3522,7 @@ const semver = (a, b) => { const x = String(a).replace(/^v/i, '').split('.').map
    support: a tip page (Ko-fi, Buy Me a Coffee, or a page with your GCash/Maya QR).
             The "Support" button stays hidden while this is empty and there is no QR.
    feedback: where "Report a problem" goes (e.g. https://m.me/YourPage). Empty = a GitHub issue form.
-   GCash/Maya: add your QR image as support-qr.png in the repo root. The Support button appears by itself. */
+   GCash/Maya: add your QR image as support-qr.png in the repo root. The Support button appears by itself in Settings. */
 const APP_LINKS = { site: 'https://suweldopulse.vercel.app', support: '', feedback: '' };
 // Direct Android download (no GitHub page): vercel.json sends /android to the latest release's SweldoPulse.apk.
 const apkDirectUrl = () => { const base = APP_LINKS.site || (isWebHost() ? location.origin : ''); return base ? `${base}/android` : `https://github.com/${repoName()}/releases/latest/download/SweldoPulse.apk`; };
@@ -3534,14 +3539,17 @@ function openLink(url) {
   if (window.AndroidBridge && typeof AndroidBridge.openUrl === 'function') { try { if (AndroidBridge.openUrl(url)) return; } catch (e) {} }
   window.open(url, '_blank', 'noopener');
 }
-// GCash/Maya QR shipped with the app (support-qr.png). Probed once; the Support button shows only if it exists.
-let _supportQr = false;
+// GCash/Maya QR shipped with the app (support-qr.png). Checked once, only when Settings opens (no request on
+// startup, so pages load clean when there is no QR). The Support button shows only if it exists.
+let _supportQr = false, _qrProbe = 0;
 const supportOn = () => _supportQr || !!APP_LINKS.support;
 function syncSupportBtn() { const sb = $('support-btn'); if (sb) sb.classList.toggle('hidden', !supportOn()); }
-function probeSupportQr() {
-  const im = new Image();
-  im.onload = () => { _supportQr = im.naturalWidth > 0; syncSupportBtn(); };
-  im.onerror = () => { _supportQr = false; syncSupportBtn(); };
+function probeSupportQr(then) {
+  if (_qrProbe) { if (then && _qrProbe === 2) then(); return; }
+  _qrProbe = 1;
+  const im = new Image(), done = ok => { _supportQr = ok; _qrProbe = 2; syncSupportBtn(); if (then) then(); };
+  im.onload = () => done(im.naturalWidth > 0);
+  im.onerror = () => done(false);
   im.src = 'support-qr.png';
 }
 function openSupport() {
@@ -3618,6 +3626,7 @@ window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); _bip =
 window.addEventListener('appinstalled', () => { _bip = null; _installed = true; syncInstallUi(); closeSheet('install-sheet'); toast('Installed. Find SweldoPulse on your home screen.'); });
 // One gentle, one-time thank-you after someone has clearly found the app useful.
 function maybeAskSupport() {
+  if (_qrProbe !== 2 && !APP_LINKS.support) { try { if (localStorage.getItem('sp_support_asked') || shifts.filter(isShiftActive).length < 20) return; } catch (e) { return; } return probeSupportQr(maybeAskSupport); }
   if (!supportOn()) return;
   try { if (localStorage.getItem('sp_support_asked')) return; } catch (e) { return; }
   if (shifts.filter(isShiftActive).length < 20) return;
@@ -4308,7 +4317,7 @@ function exportPalette() {
   const accent = dark ? (P.cd || P.ad || P.a) : (P.cl || P.a);
   return dark
     ? { dark: true, bg: '#090B10', card: '#12151E', subCard: '#181C28', line: '#232938', t1: '#F8FAFC', t2: '#CBD5E1', t3: '#7C8AA2', ok: '#10B981', bad: '#F43F5E', accent }
-    : { dark: false, bg: '#EEF0F5', card: '#FFFFFF', subCard: '#F6F7FA', line: '#DCE2EC', t1: '#0B0F19', t2: '#334155', t3: '#64748B', ok: '#059669', bad: '#DC2626', accent };
+    : { dark: false, bg: '#EEF0F5', card: '#FFFFFF', subCard: '#F6F7FA', line: '#DCE2EC', t1: '#0B0F19', t2: '#334155', t3: '#5A677A', ok: '#047857', bad: '#DC2626', accent };
 }
 function drawBrandMark(x, px, py, sc) {
   const gold = x.createLinearGradient(0, 0, 64, 64); gold.addColorStop(0, '#FFE08A'); gold.addColorStop(.5, '#F5A524'); gold.addColorStop(1, '#F0643C');
@@ -4767,7 +4776,7 @@ document.addEventListener('visibilitychange', () => {
 let splashDone = false, tourIdx = 0, tourBusy = false;
 function dismissSplash() { const el = $('sp-splash'); if (!el || splashDone) return; splashDone = true; try { sessionStorage.setItem('sp_splash_seen', '1'); } catch (e) {} el.classList.add('out'); setTimeout(() => { el.remove(); afterSplash(); }, 380); }
 function afterSplash() {
-  initWebStats(); syncSupportBtn(); probeSupportQr(); syncInstallUi();
+  initWebStats(); syncSupportBtn(); syncInstallUi();
   try { if (localStorage.getItem(TOUR_KEY)) setTimeout(maybeAskSupport, 4000); } catch (e) {}
   let first = false; try { first = !localStorage.getItem(TOUR_KEY) && !shifts.length; } catch (e) {} if (first && !lockVisible()) openSetup(); }
 /* ---- First-run setup: 3 questions, then straight to logging ---- */
