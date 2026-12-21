@@ -72,6 +72,21 @@
       "source": "/apk",
       "destination": "/android",
       "permanent": false
+    },
+    {
+      "source": "/ios",
+      "destination": "https://github.com/Kakashimoto14/SuweldoPulse/releases/latest/download/SweldoPulse.ipa",
+      "permanent": false
+    },
+    {
+      "source": "/ipa",
+      "destination": "/ios",
+      "permanent": false
+    },
+    {
+      "source": "/download",
+      "destination": "/download.html",
+      "permanent": false
     }
   ]
 }

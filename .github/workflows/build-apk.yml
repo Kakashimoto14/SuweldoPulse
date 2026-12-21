@@ -1,16 +1,12 @@
-name: Build APK
+name: Build Android APK & iOS IPA
 on:
   workflow_dispatch: {}
   push:
-    branches:
-      - main
-    tags:
-      - 'v*'
+    branches: [main]
+    tags: ['v*']
   pull_request:
-    branches:
-      - main
+    branches: [main]
 
-# Least privilege: tests only read; the release job alone may write.
 permissions:
   contents: read
 
@@ -25,23 +21,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
+        with: { node-version: '20' }
       - name: Run SweldoPulse pay, statutory & schedule engine tests
         run: node scripts/test_engine.js
       - name: Check holidays.json is valid
         run: node -e "const h=JSON.parse(require('fs').readFileSync('holidays.json','utf8'));if(!h.years)process.exit(1)"
 
   apk:
-    name: Build & Sign APK (Android 16 / API 36)
+    name: Build & Sign Android APK (API 36)
     needs: test
     if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@v4
-
       - name: Setup Android 16 (API 36) SDK & Build Tools
         run: |
           SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
@@ -56,56 +48,78 @@ jobs:
           SDKMAN=$(find "$SDK/cmdline-tools" -name sdkmanager -type f | head -n 1)
           yes | "$SDKMAN" --sdk_root="$SDK" --licenses >/dev/null || true
           "$SDKMAN" --sdk_root="$SDK" "platforms;android-36" "build-tools;36.0.0"
-
       - name: Restore signing key
-        env:
-          KS_B64: "${{ secrets.KEYSTORE_B64 }}"
+        env: { KS_B64: "${{ secrets.KEYSTORE_B64 }}" }
         run: |
           test -n "$KS_B64" || { echo "::error::Secret KEYSTORE_B64 is missing."; exit 1; }
           mkdir -p signing && printf '%s' "$KS_B64" | tr -d '\r\n ' | base64 -d > signing/sweldopulse.jks
-
       - name: Build APK
-        env:
-          KEYSTORE_PASS: "${{ secrets.KEYSTORE_PASS }}"
-          CI: "true"
+        env: { KEYSTORE_PASS: "${{ secrets.KEYSTORE_PASS }}", CI: "true" }
         run: chmod +x ./scripts/build_apk.sh && ./scripts/build_apk.sh
-
-      - name: Locate the APK for this version
+      - name: Locate & verify APK
         id: apk
+        env: { EXPECTED_CERT_SHA256: "${{ vars.EXPECTED_CERT_SHA256 }}" }
         run: |
           VER=$(python3 -c "import json;print(json.load(open('version.json'))['version'])")
           echo "path=SweldoPulse-v$VER.apk" >> "$GITHUB_OUTPUT"
-          if [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "${GITHUB_REF_NAME}" != "v$VER" ]; then
-            echo "::error::Tag ${GITHUB_REF_NAME} does not match version.json ($VER)"
-            exit 1
-          fi
-          ls -la "SweldoPulse-v$VER.apk"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "${GITHUB_REF_NAME}" != "v$VER" ]; then exit 1; fi
           cp "SweldoPulse-v$VER.apk" SweldoPulse.apk
-
-      - name: Verify signing certificate
-        env:
-          EXPECTED_CERT_SHA256: "${{ vars.EXPECTED_CERT_SHA256 }}"
-        run: |
-          APK_FILE="${{ steps.apk.outputs.path }}"
           APKSIGNER=$(ls -d "$ANDROID_HOME/build-tools"/*/apksigner | sort -V | tail -n 1)
-          FP=$("$APKSIGNER" verify --print-certs "$APK_FILE" | grep -i -m1 'SHA-256 digest:' | awk -F': ' '{print $2}' | tr '[:lower:]' '[:upper:]' | tr -d '[:space:]')
-          echo "APK SHA-256: $FP"
-          test -n "$FP" || { echo "::error::Could not read APK signing certificate."; exit 1; }
+          FP=$("$APKSIGNER" verify --print-certs "SweldoPulse-v$VER.apk" | grep -i -m1 'SHA-256 digest:' | awk -F': ' '{print $2}' | tr '[:lower:]' '[:upper:]' | tr -d '[:space:]')
+          test -n "$FP"
           if [ -n "$EXPECTED_CERT_SHA256" ]; then
-            EXPECTED_CLEAN=$(printf '%s' "$EXPECTED_CERT_SHA256" | tr '[:lower:]' '[:upper:]' | tr -d ':[:space:]')
-            FP_CLEAN=$(printf '%s' "$FP" | tr -d ':[:space:]')
-            test "$FP_CLEAN" = "$EXPECTED_CLEAN" || { echo "::error::Wrong signing key ($FP)"; exit 1; }
+            test "$(printf '%s' "$FP" | tr -d ':[:space:]')" = "$(printf '%s' "$EXPECTED_CERT_SHA256" | tr '[:lower:]' '[:upper:]' | tr -d ':[:space:]')"
           fi
-
       - uses: actions/upload-artifact@v4
         with:
           name: SweldoPulse-apk
-          path: "${{ steps.apk.outputs.path }}"
-
-      - name: Attach APK to the GitHub release
-        if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: |
+          path: |
             ${{ steps.apk.outputs.path }}
             SweldoPulse.apk
+
+  ios:
+    name: Build iOS IPA (Unsigned for Sideload)
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - run: chmod +x ./scripts/build_ios.sh && ./scripts/build_ios.sh
+      - name: Verify IPA bundle
+        id: ipa
+        run: |
+          VER=$(python3 -c "import json;print(json.load(open('version.json'))['version'])")
+          echo "path=SweldoPulse-v$VER.ipa" >> "$GITHUB_OUTPUT"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "${GITHUB_REF_NAME}" != "v$VER" ]; then exit 1; fi
+          unzip -l "SweldoPulse-v$VER.ipa" | grep -q "Payload/SweldoPulse.app/Info.plist"
+          unzip -l "SweldoPulse-v$VER.ipa" | grep -q "Payload/SweldoPulse.app/WebAssets/index.html"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SweldoPulse-ios-ipa
+          path: |
+            ${{ steps.ipa.outputs.path }}
+            SweldoPulse.ipa
+
+  release:
+    name: Publish GitHub Release (APK + IPA)
+    needs: [apk, ios]
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: SweldoPulse-apk, path: dist }
+      - uses: actions/download-artifact@v4
+        with: { name: SweldoPulse-ios-ipa, path: dist }
+      - id: rel
+        run: echo "ver=$(python3 -c "import json;print(json.load(open('version.json'))['version'])")" >> "$GITHUB_OUTPUT"
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/SweldoPulse-v${{ steps.rel.outputs.ver }}.apk
+            dist/SweldoPulse.apk
+            dist/SweldoPulse-v${{ steps.rel.outputs.ver }}.ipa
+            dist/SweldoPulse.ipa

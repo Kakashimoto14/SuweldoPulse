@@ -1,7 +1,8 @@
 {
-  "version": "2.13.4",
+  "version": "2.14.0",
   "apkUrl": "https://github.com/Kakashimoto14/SuweldoPulse/releases/latest",
-  "apkName": "SweldoPulse-v2.13.4.apk",
+  "apkName": "SweldoPulse-v2.14.0.apk",
+  "ipaName": "SweldoPulse-v2.14.0.ipa",
   "apkSize": "Latest Build",
-  "notes": "SweldoPulse 2.13.4: Save always visible when you log a shift, presets show what you picked, clearer text, works with screen readers."
+  "notes": "SweldoPulse 2.14.0: Dual Android/iOS download page, native iOS .ipa GitHub workflow, iOS Safari polish (zero auto-zoom, modal scroll lock, .spbackup.json, Face ID & haptics), IndexedDB revision sync, Insights 13th-month parity & offline SW hardening."
 }

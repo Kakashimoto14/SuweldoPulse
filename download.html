@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0B0D12">
+<title>Download SweldoPulse — Android &amp; iOS</title>
+<meta name="description" content="Install SweldoPulse free on Android or iPhone. Track shifts, Philippine SSS/PhilHealth/Pag-IBIG/tax deductions, 13th-month pay, and budgets offline.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Download SweldoPulse — Android &amp; iOS">
+<meta property="og:description" content="Free offline salary, shift &amp; PH payroll tracker for Android and iPhone.">
+<meta property="og:image" content="https://suweldopulse.vercel.app/og-image.png">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+@font-face{font-family:'Inter';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/inter-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'Inter';font-style:normal;font-weight:600;font-display:swap;src:url(fonts/inter-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:'Inter';font-style:normal;font-weight:700;font-display:swap;src:url(fonts/inter-latin-700-normal.woff2) format('woff2')}
+:root{--bg:#F4F5F8;--card:#FFFFFF;--sub:#EEF0F5;--line:#E2E6EE;--t1:#0B0F19;--t2:#475569;--t3:#64748B;--ac:#4F46E5;--ok:#047857;--ok-bg:rgba(5,150,105,.12);--warn:#B45309;--warn-bg:rgba(217,119,6,.12)}
+@media (prefers-color-scheme:dark){:root{--bg:#0B0D12;--card:#12151E;--sub:#191E2A;--line:#232938;--t1:#F5F7FA;--t2:#B6C0D0;--t3:#8895AA;--ac:#6366F1;--ok:#34D399;--ok-bg:rgba(16,185,129,.16);--warn:#FBBF24;--warn-bg:rgba(245,158,11,.16)}}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--t1);font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:14px;line-height:1.5;min-height:100dvh;padding:calc(20px + env(safe-area-inset-top,0px)) 16px calc(36px + env(safe-area-inset-bottom,0px))}
+.wrap{max-width:780px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{display:flex;align-items:center;gap:11px;text-decoration:none;color:var(--t1)}
+.brand img{width:40px;height:40px;border-radius:12px;border:1px solid var(--line)}
+.brand b{font-size:17px;letter-spacing:-.02em;display:block;line-height:1.15}
+.brand span{font-size:11.5px;color:var(--t3)}
+.pill{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px;border-radius:99px;font-size:11.5px;font-weight:700;background:var(--ok-bg);color:var(--ok)}
+.hero{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px 20px;display:flex;flex-direction:column;gap:10px}
+.hero h1{font-size:clamp(22px,5.5vw,30px);line-height:1.16;letter-spacing:-.03em}
+.hero p{color:var(--t2);max-width:58ch}
+.inapp{padding:12px 14px;border-radius:14px;background:var(--warn-bg);color:var(--warn);font-size:13px;font-weight:600;display:none}
+.inapp.on{display:block}
+.grid{display:grid;grid-template-columns:1fr;gap:14px}
+@media(min-width:680px){.grid{grid-template-columns:1fr 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:12px}
+.card.rec{border-color:var(--ac);box-shadow:0 0 0 1px var(--ac)}
+.ch{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ch h2{font-size:17px;letter-spacing:-.02em}
+.tag{font-size:11px;font-weight:700;padding:3px 9px;border-radius:8px;background:var(--sub);color:var(--t2)}
+.tag.on{background:var(--ac);color:#fff}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:12px;font-size:14px;font-weight:600;text-decoration:none;border:1px solid transparent;cursor:pointer;width:100%}
+.btn.primary{background:var(--ac);color:#fff}
+.btn.ghost{background:var(--sub);color:var(--t1);border-color:var(--line)}
+.steps{padding-left:18px;color:var(--t2);font-size:13px;display:flex;flex-direction:column;gap:5px}
+.steps b{color:var(--t1)}
+details{border-top:1px solid var(--line);padding-top:10px;font-size:12.5px;color:var(--t2)}
+summary{cursor:pointer;font-weight:600;color:var(--t1)}
+.foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;font-size:12px;color:var(--t3);padding:6px 2px}
+.foot a{color:var(--t2);text-decoration:none;font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="./index.html">
+      <img src="icon-192.png" alt="SweldoPulse icon">
+      <div><b>SweldoPulse</b><span id="dl-ver">v2.14.0 · Free &amp; offline</span></div>
+    </a>
+    <span class="pill">100% Free · No sign-up</span>
+  </header>
+
+  <section class="hero">
+    <h1>Choose your device to install SweldoPulse</h1>
+    <p>Log hourly shifts, check PH deductions (SSS, PhilHealth, Pag-IBIG &amp; tax), plan budgets, and compute 13th-month pay—completely offline on Android or iPhone.</p>
+    <div class="inapp" id="inapp-warn">Opened inside Facebook, Messenger, or TikTok? Tap the menu (⋯) and choose <strong>Open in Safari</strong> (iPhone) or <strong>Open in Chrome</strong> (Android) to install smoothly.</div>
+  </section>
+
+  <section class="grid">
+    <article class="card" id="card-android">
+      <div class="ch"><h2>Android</h2><span class="tag" id="tag-android">APK · API 36</span></div>
+      <p style="color:var(--t2);font-size:13px">Full native app with 3 home-screen widgets, background shift &amp; due reminders, fingerprint/biometric lock, and Documents auto-backup.</p>
+      <a class="btn primary" href="/android">Download Android APK</a>
+      <a class="btn ghost" href="./index.html">Open Web App instead</a>
+      <ol class="steps">
+        <li>Tap <b>Download Android APK</b> and open the downloaded file.</li>
+        <li>If asked, tap <b>Allow from this source</b>, then <b>Install</b>.</li>
+        <li>Updates install right from GitHub Releases without losing your logs.</li>
+      </ol>
+    </article>
+
+    <article class="card" id="card-ios">
+      <div class="ch"><h2>iPhone &amp; iPad (iOS)</h2><span class="tag" id="tag-ios">Free · No expiry</span></div>
+      <p style="color:var(--t2);font-size:13px">Install directly from Safari for free—zero computer needed, works offline, and updates automatically without a 7-day sideload limit.</p>
+      <a class="btn primary" href="./index.html#install-ios">Install Free via Safari</a>
+      <ol class="steps">
+        <li>Open SweldoPulse in <b>Safari</b> on your iPhone or iPad.</li>
+        <li>Tap the <b>Share</b> button (square with up arrow) at the bottom.</li>
+        <li>Tap <b>Add to Home Screen</b> → <b>Add</b>. Launch from your Home Screen.</li>
+      </ol>
+      <details>
+        <summary>Advanced: Native iOS app (.ipa) via SideStore / AltStore / Sideloadly</summary>
+        <p style="margin:8px 0">Want Face ID, local iOS shift notifications, and Files-app auto-backup? Download our unsigned native <code>SweldoPulse.ipa</code> and sign it with your free Apple ID using <b>SideStore</b>, <b>AltStore</b>, or <b>Sideloadly</b> (Apple free IDs require refreshing every 7 days).</p>
+        <a class="btn ghost" href="/ios" style="min-height:38px;font-size:13px">Download SweldoPulse.ipa</a>
+      </details>
+    </article>
+  </section>
+
+  <footer class="foot">
+    <span>Not linked to any employer, SSS, PhilHealth, Pag-IBIG or BIR.</span>
+    <div style="display:flex;gap:14px">
+      <a href="./index.html">Open app</a>
+      <a href="https://github.com/Kakashimoto14/SuweldoPulse/releases" target="_blank" rel="noopener">All Releases</a>
+      <a href="./privacy.html">Privacy</a>
+    </div>
+  </footer>
+</div>
+<script>
+(function(){
+  var ua = navigator.userAgent || '';
+  var ios = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var andr = /android/i.test(ua);
+  var inapp = /FBAN|FBAV|FB_IAB|FBIOS|Messenger|Instagram|Line\/|TikTok|musical_ly|BytedanceWebview/i.test(ua);
+  if (inapp) document.getElementById('inapp-warn').classList.add('on');
+  if (ios) {
+    document.getElementById('card-ios').classList.add('rec');
+    var t = document.getElementById('tag-ios'); t.textContent = 'Recommended for your iPhone'; t.classList.add('on');
+  } else if (andr) {
+    document.getElementById('card-android').classList.add('rec');
+    var t2 = document.getElementById('tag-android'); t2.textContent = 'Recommended for your phone'; t2.classList.add('on');
+  }
+  fetch('./version.json', { cache: 'no-store' }).then(function(r){ return r.ok ? r.json() : null; }).then(function(v){
+    if (v && v.version) document.getElementById('dl-ver').textContent = 'v' + v.version + ' · Free & offline';
+  }).catch(function(){});
+})();
+</script>
+</body>
+</html>

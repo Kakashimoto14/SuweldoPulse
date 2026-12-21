@@ -159,7 +159,7 @@ public class MainActivity extends Activity {
                     Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
                     i.addCategory(Intent.CATEGORY_OPENABLE);
                     i.setType("*/*");
-                    startActivityForResult(Intent.createChooser(i, "Choose backup file"), REQ_FILE_CHOOSER);
+                    startActivityForResult(Intent.createChooser(i, "Choose file"), REQ_FILE_CHOOSER);
                     return true;
                 } catch (Throwable t) {
                     if (filePathCallback != null) {

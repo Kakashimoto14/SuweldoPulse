@@ -1,4 +1,4 @@
-const APP_VERSION = '2.13.4';
+const APP_VERSION = '2.14.0';
 const DEFAULT_REPO = 'Kakashimoto14/SuweldoPulse';
 const SHIFTS_KEY = 'sweldo_pulse_shifts_v2', SETTINGS_KEY = 'sweldo_pulse_settings_v2', GIGS_KEY = 'sweldo_pulse_gigs_v1', EXP_KEY = 'sweldo_pulse_expenses_v1', DEBTS_KEY = 'sweldo_pulse_debts_v1', LOCK_KEY = 'sweldo_pulse_lock_v1', BK_KEY = 'sweldo_pulse_last_backup', TOUR_KEY = 'sweldo_pulse_tour_done_v1';
 const $ = id => document.getElementById(id), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -210,12 +210,14 @@ let dv = 0, _idx = null, _idxV = -1, _gidx = null, _gidxV = -1, _eidx = null, _e
 let _psT = 0;
 let _quotaWarnAt = 0;
 function safeSetItem(key, val) {
+  const rev = String(Date.now());
   idbPut(key, val);
-  try { localStorage.setItem(key, val); return true; }
+  idbPut('sp_rev_' + key, rev);
+  try { localStorage.setItem(key, val); localStorage.setItem('sp_rev_' + key, rev); return true; }
   catch (e) {
     try {
       Object.keys(localStorage).filter(k => k.startsWith('sp_snapshot_')).forEach(k => localStorage.removeItem(k));
-      localStorage.setItem(key, val);
+      localStorage.setItem(key, val); localStorage.setItem('sp_rev_' + key, rev);
       return true;
     } catch (e2) {
       if (Date.now() - _quotaWarnAt > 15000) {
@@ -1004,8 +1006,28 @@ function toast(msg, act) {
 }
 $('toast-act').addEventListener('click', () => { const f = toastAct; toastAct = null; $('toast').classList.remove('on'); if (f) f(); });
 let openCount = 0;
-function openSheet(id) { const el = $(id); if (el.classList.contains('open')) return; el.classList.add('open'); if (++openCount === 1) root.style.overflow = 'hidden'; }
-function closeSheet(id) { const el = $(id); if (!el.classList.contains('open')) return; el.classList.remove('open'); if (--openCount <= 0) { openCount = 0; root.style.overflow = ''; } }
+let _iosScrollY = 0;
+function openSheet(id) {
+  const el = $(id); if (el.classList.contains('open')) return;
+  el.classList.add('open');
+  if (++openCount === 1) {
+    if (typeof isIOS === 'function' && isIOS()) {
+      _iosScrollY = window.scrollY || 0;
+      document.body.style.cssText = `position:fixed;top:-${_iosScrollY}px;left:0;right:0;width:100%`;
+    } else root.style.overflow = 'hidden';
+  }
+}
+function closeSheet(id) {
+  const el = $(id); if (!el.classList.contains('open')) return;
+  el.classList.remove('open');
+  if (--openCount <= 0) {
+    openCount = 0;
+    if (typeof isIOS === 'function' && isIOS()) {
+      document.body.style.cssText = '';
+      window.scrollTo(0, _iosScrollY);
+    } else root.style.overflow = '';
+  }
+}
 let cfRes = null, cfTyped = '';
 function askConfirm({ title, body, ok = 'Delete', danger = true, typed = '', cancel = 'Cancel' }) {
   return new Promise(res => {
@@ -2332,8 +2354,8 @@ function toggleExactTimeMode() {
 function modalTimes() {
   if (ui.exactTime) {
     return {
-      start: ($('m-start-ex') && $('m-start-ex').value) || ($('m-start') && $('m-start').value) || '16:00',
-      end: ($('m-end-ex') && $('m-end-ex').value) || ($('m-end') && $('m-end').value) || '22:00'
+      start: ($('m-start-ex') && $('m-start-ex').value) || '',
+      end: ($('m-end-ex') && $('m-end-ex').value) || ''
     };
   }
   return { start: $('m-start').value, end: $('m-end').value };
@@ -2871,7 +2893,8 @@ function renderInsights() {
   setText($('ins-eff'), D.totHrs > 0 ? `${peso(eff)}/hr` : '—');
   setText($('ins-eff-sub'), D.totHrs > 0 ? `${boost >= 0 ? '+' : ''}${peso(boost)}/hr vs base` : 'No hours yet');
   setText($('ins-hrs'), fh(D.totHrs)); setText($('ins-hrs-sub'), `${D.totShifts} shift${D.totShifts === 1 ? '' : 's'}`);
-  setText($('ins-13th'), money(D.basicYr / 12));
+  const t13Ins = computeSmart13th(D.yr);
+  setText($('ins-13th'), money(t13Ins.baseAmt > 0 ? t13Ins.earnedCombined : t13Ins.earnedLogged));
   const vals = D.months.map(x => allMode ? r2(x.net + x.gigs) : x.net), max = Math.max(0, ...vals);
   setHTML($('ins-mbars'), D.months.map((x, i) => {
     const v = vals[i], sc = max > 0 ? Math.max(0.06, v / max) : 0.06;
@@ -3620,7 +3643,9 @@ function openInstallHelp() {
   show('ih-inapp', inapp); show('ih-ios', ios && !inapp); show('ih-other', !ios && !inapp); show('ih-apk', !ios);
   openSheet('install-sheet');
 }
+const ipaDirectUrl = () => `https://github.com/${repoName()}/releases/latest/download/SweldoPulse.ipa`;
 function getApk() { openLink(apkDirectUrl()); toast('Downloading… Open the file when done.'); }
+function getIpa() { openLink(ipaDirectUrl()); toast('Downloading SweldoPulse.ipa… Open in SideStore or AltStore.'); }
 async function copyAppLink() { const ok = await copyText(appShareUrl()); toast(ok ? 'Link copied. Paste it in Chrome or Safari.' : appShareUrl()); }
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); _bip = e; syncInstallUi(); });
 window.addEventListener('appinstalled', () => { _bip = null; _installed = true; syncInstallUi(); closeSheet('install-sheet'); toast('Installed. Find SweldoPulse on your home screen.'); });
@@ -3668,11 +3693,14 @@ async function ghGet(url, ms = 9000, extraHeaders = null) {
 const parseRelease = j => {
   const apks = (j.assets || []).filter(a => /\.apk$/i.test(a.name || '') && a.browser_download_url);
   const apk = apks.find(a => /-v?\d/i.test(a.name)) || apks[0];
+  const ipas = (j.assets || []).filter(a => /\.ipa$/i.test(a.name || '') && a.browser_download_url);
+  const ipa = ipas.find(a => /-v?\d/i.test(a.name)) || ipas[0];
   return {
     v: j.tag_name || j.name || '',
     notes: j.body || '',
     apkUrl: apk ? apk.browser_download_url : '',
     apkBytes: apk ? (+apk.size || 0) : 0,
+    ipaUrl: ipa ? ipa.browser_download_url : '',
     releaseUrl: j.html_url || `https://github.com/${repoName()}/releases/latest`,
     size: apk ? (apk.size / 1048576).toFixed(2) + ' MB' : '',
     pre: !!j.prerelease
@@ -3751,11 +3779,16 @@ function syncUpdateUI() {
       setText($('uhb-title'), `Downloading ${ver || 'update'}…`);
       setText($('uhb-sub'), updState.total ? `${fmtBytes(updState.downloaded)} / ${fmtBytes(updState.total)}` : 'Downloading in background');
       setText($('uhb-btn'), `${updState.progress}%`); $('uhb-btn').disabled = true;
-    } else if (newer && rel && rel.apkUrl) {
+    } else if (newer && hasNativeUpdater() && rel && rel.apkUrl) {
       hb.classList.remove('hidden');
       setText($('uhb-title'), `Update ${rel.v} available`);
       setText($('uhb-sub'), rel.size ? `${rel.size} · tap to download in app` : 'Tap to download in app');
       setText($('uhb-btn'), 'Download'); $('uhb-btn').disabled = false;
+    } else if (newer && window.isIOSApp && rel && (rel.ipaUrl || rel.releaseUrl)) {
+      hb.classList.remove('hidden');
+      setText($('uhb-title'), `iOS update ${rel.v} available`);
+      setText($('uhb-sub'), 'Tap to get the latest SweldoPulse.ipa');
+      setText($('uhb-btn'), 'Get IPA'); $('uhb-btn').disabled = false;
     } else {
       hb.classList.add('hidden');
     }
@@ -3809,19 +3842,22 @@ function syncUpdateUI() {
 }
 function handleHomeUpdateBtn() {
   if (updState.state === 'ready') return promptInstallUpdate();
-  if (latestRel && latestRel.apkUrl) return startInAppDownload(false);
+  if (window.isIOSApp && latestRel) { openLink(latestRel.ipaUrl || latestRel.releaseUrl); return; }
+  if (hasNativeUpdater() && latestRel && latestRel.apkUrl) return startInAppDownload(false);
   go('settings');
 }
 function handleUpdateAction() {
   if (updState.state === 'ready') return triggerNativeInstall();
   if (updState.state === 'downloading') return;
-  if (latestRel && semver(latestRel.v, APP_VERSION) > 0 && latestRel.apkUrl) {
-    if (hasNativeUpdater()) return startInAppDownload(false);
-    window.open(latestRel.apkUrl, '_blank', 'noopener');
+  if (window.isIOSApp && latestRel && semver(latestRel.v, APP_VERSION) > 0) {
+    openLink(latestRel.ipaUrl || latestRel.releaseUrl);
     return;
   }
+  if (hasNativeUpdater() && latestRel && semver(latestRel.v, APP_VERSION) > 0 && latestRel.apkUrl) {
+    return startInAppDownload(false);
+  }
   const url = (latestRel && latestRel.releaseUrl) || `https://github.com/${repoName()}/releases`;
-  window.open(url, '_blank', 'noopener');
+  openLink(url);
 }
 function startInAppDownload(autoNotify) {
   if (!latestRel || !latestRel.apkUrl) return toast('No APK file attached to this release yet');
@@ -4091,7 +4127,8 @@ async function prepareExportPayload() {
   try {
     const encText = await encryptBackupText(backupJSON(), p1);
     $('bk-text').value = encText;
-    return { text: encText, name: `SweldoPulse-backup-${today()}.spbackup`, mime: 'application/json', encrypted: true };
+    const ext = (typeof isIOS === 'function' && isIOS()) ? 'spbackup.json' : 'spbackup';
+    return { text: encText, name: `SweldoPulse-backup-${today()}.${ext}`, mime: 'application/json', encrypted: true };
   } catch (e) { toast('Encryption failed on this device'); return null; }
 }
 function openBackup(mode) {
@@ -4436,7 +4473,7 @@ async function viewInsightsCard() {
   const kpis = [
     ['EFFECTIVE RATE', eff > 0 ? `${peso(eff)}/hr` : '—', K.t1],
     ['HOURS WORKED', `${fh(D.totHrs)} (${D.totShifts} sh)`, K.t1],
-    ['13TH-MONTH YTD', peso(D.basicYr / 12), K.ok],
+    ['13TH-MONTH YTD', peso((() => { const s13 = computeSmart13th(D.yr); return s13.baseAmt > 0 ? s13.earnedCombined : s13.earnedLogged; })()), K.ok],
     ['STATUTORY TOTAL', '−' + peso(statTot), K.bad]
   ];
   kpis.forEach((k, i) => {
@@ -4834,13 +4871,13 @@ function initBrand() {
   setTimeout(dismissSplash, matchMedia('(prefers-reduced-motion: reduce)').matches ? 500 : 1300);
 }
 const RELEASE_NOTES = {
-  version: '2.13.4',
-  sub: 'Easier to read and use',
+  version: '2.14.0',
+  sub: 'iOS app, dual download page & stability fixes',
   items: [
-    ['Save is always visible', 'ok', 'Pay and Save stay at the bottom when you log a shift.'],
-    ['Presets show what you picked', '', 'A preset lights up only when it matches. Undo if you remove one.'],
-    ['Clearer text', '', 'Small gray, green and amber text is darker and easier to read.'],
-    ['Works with screen readers', '', 'Every switch, tab and card now says what it is.']
+    ['iPhone & iPad ready', 'ok', 'Native iOS .ipa builds alongside Android APK, plus zero-zoom inputs, smooth modal scroll lock, Face ID & haptics.'],
+    ['Download page', 'ok', 'New /download page lets Android and iPhone users pick the easiest free install in one tap.'],
+    ['Safer offline data', '', 'IndexedDB revision sync prevents stale writes, Insights 13th-month matches Payslip YTD, and offline routing is hardened.'],
+    ['iOS backups', '', 'Encrypted backups save as .spbackup.json on iPhone so Apple Files opens them smoothly.']
   ]
 };
 
@@ -5296,14 +5333,17 @@ async function hydrateFromIDB() {
   let restoredAny = false;
   for (const k of IDB_KEYS) {
     const lsVal = localStorage.getItem(k);
+    const lsRev = +localStorage.getItem('sp_rev_' + k) || 0;
     const idbVal = await idbGet(k);
+    const idbRev = +(await idbGet('sp_rev_' + k)) || 0;
     let idbOk = false;
     if (idbVal) { try { JSON.parse(idbVal); idbOk = true; } catch (e) {} }
-    if (!lsVal && idbOk) {
-      try { localStorage.setItem(k, idbVal); } catch (e) {}
+    if (idbOk && (!lsVal || (idbRev > lsRev && idbVal !== lsVal))) {
+      try { localStorage.setItem(k, idbVal); if (idbRev) localStorage.setItem('sp_rev_' + k, String(idbRev)); } catch (e) {}
       restoredAny = true;
-    } else if (lsVal && !idbOk) {
+    } else if (lsVal && (!idbOk || lsRev > idbRev)) {
       idbPut(k, lsVal);
+      if (lsRev) idbPut('sp_rev_' + k, String(lsRev));
     }
   }
   if (restoredAny) {
@@ -5784,12 +5824,14 @@ function boot() {
       else if (tab === 'log-expense') { go('budget'); setBudTab('expenses'); setTimeout(openExpSheet, 180); }
       else if (tab === 'bulk-week') { go('home'); setTimeout(openBulkSheet, 180); }
       else if (tab === 'install-update') promptInstallUpdate();
+      else if (tab === 'install-ios') { go('home'); setTimeout(openInstallHelp, 220); }
       else if (tab === 'settings-update') { go('settings'); setTimeout(() => { checkUpdates(true); const b = $('upd-box'); if (b) b.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 220); }
       else if (VIEWS[tab]) go(tab);
     });
   }
   window.onShortcutTab = handleDeepTab;
-  const hMap = { '#log-shift': 'log-shift', '#deductions': 'deductions', '#payslip': 'deductions', '#insights': 'insights', '#budget-dues': 'budget-dues', '#log-expense': 'log-expense', '#bulk-week': 'bulk-week', '#shifts': 'shifts', '#install-update': 'install-update', '#settings-update': 'settings-update' };
+  if (navigator.storage && typeof navigator.storage.persist === 'function') { navigator.storage.persist().catch(() => {}); }
+  const hMap = { '#log-shift': 'log-shift', '#deductions': 'deductions', '#payslip': 'deductions', '#insights': 'insights', '#budget-dues': 'budget-dues', '#log-expense': 'log-expense', '#bulk-week': 'bulk-week', '#shifts': 'shifts', '#install-update': 'install-update', '#settings-update': 'settings-update', '#install-ios': 'install-ios' };
   if (hMap[location.hash]) setTimeout(() => handleDeepTab(hMap[location.hash]), 260);
 
   // Foreground-only timers (pause when hidden to save battery & RAM on low-end devices)
@@ -5813,6 +5855,6 @@ function boot() {
   });
 }
 if ('serviceWorker' in navigator && !window.AndroidBridge) window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
-document.addEventListener('click', e => { spawnTapRipple(e); if (settings.haptics !== false && navigator.vibrate && e.target.closest('button,.shift,.fab')) navigator.vibrate(6); }, true);
+document.addEventListener('click', e => { spawnTapRipple(e); if (settings.haptics !== false && e.target.closest('button,.shift,.fab')) { if (window.iOSBridge && iOSBridge.haptic) iOSBridge.haptic(6); else if (navigator.vibrate) navigator.vibrate(6); } }, true);
 function toggleHaptics() { settings.haptics = !!($('set-haptics') && $('set-haptics').checked); persistSettings(); toast(settings.haptics ? 'Tap vibration on' : 'Tap vibration off'); }
 boot();

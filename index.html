@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#F4F5F8" id="meta-theme">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>SweldoPulse — Salary &amp; Shift Tracker</title>
 <meta name="description" content="See your real take-home pay. Log shifts, auto SSS, PhilHealth, Pag-IBIG and tax. Free, offline, no sign-up.">
 <meta property="og:type" content="website">
@@ -143,7 +144,7 @@ if(window.AndroidBridge){
       <button type="button" class="sb-it press" id="sb-settings" onclick="go('settings')"><svg class="ic sm"><use href="#i-sliders"/></svg>Settings</button>
     </nav>
     <div class="sb-foot">
-      <span class="num" id="sb-ver">v2.13.4</span>
+      <span class="num" id="sb-ver">v2.14.0</span>
       <button type="button" class="link" style="padding:2px 4px;font-size:11.5px" onclick="showWhatsNew()">What's new</button>
     </div>
   </aside>
@@ -909,7 +910,7 @@ if(window.AndroidBridge){
         <details class="set-group" id="sg-updates" data-scat="data" open>
           <summary>
             <span class="sg-ic"><svg class="ic sm"><use href="#i-sliders"/></svg></span>
-            <div class="grow" style="min-width:0"><p class="card-t">App &amp; updates</p><p class="card-s num" id="ver-label">Version 2.13.4</p></div>
+            <div class="grow" style="min-width:0"><p class="card-t">App &amp; updates</p><p class="card-s num" id="ver-label">Version 2.14.0</p></div>
             <span class="chip mute" id="upd-badge">Ready</span>
           </summary>
           <div class="sg-body" style="padding-top:12px">
@@ -1260,6 +1261,10 @@ if(window.AndroidBridge){
     </div>
     <div id="ih-ios" class="hidden">
       <ol class="support-steps"><li>Open this page in <b>Safari</b>.</li><li>Tap <b>Share</b> <span aria-hidden="true">⬆︎</span> at the bottom.</li><li>Tap <b>Add to Home Screen</b>, then <b>Add</b>.</li></ol>
+      <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line)">
+        <p class="card-s" style="margin-bottom:8px">Using SideStore, AltStore, or Sideloadly?</p>
+        <button type="button" class="btn ghost sm block press" onclick="getIpa()">Download SweldoPulse.ipa</button>
+      </div>
     </div>
     <div id="ih-other" class="hidden">
       <ol class="support-steps"><li>Tap the browser menu <b>⋮</b>.</li><li>Tap <b>Install app</b> or <b>Add to Home screen</b>.</li></ol>
@@ -1282,7 +1287,7 @@ if(window.AndroidBridge){
 
 <div id="whatsnew-sheet" class="scrim" onclick="if(event.target===this)closeSheet('whatsnew-sheet')">
   <div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>
-    <div class="sheet-h"><div><h2 class="sheet-t">What's new in <span id="wn-ver">2.13.4</span></h2><p class="card-s" id="wn-sub">Easier to start</p></div><button type="button" class="icon-btn press" onclick="closeSheet('whatsnew-sheet')" aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button></div>
+    <div class="sheet-h"><div><h2 class="sheet-t">What's new in <span id="wn-ver">2.14.0</span></h2><p class="card-s" id="wn-sub">Easier to start</p></div><button type="button" class="icon-btn press" onclick="closeSheet('whatsnew-sheet')" aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button></div>
     <div class="stack" id="wn-list" style="gap:11px;font-size:13.5px"></div>
     <div class="grid2" style="margin-top:16px">
       <button type="button" class="btn soft press" onclick="closeSheet('whatsnew-sheet');setTimeout(()=>startTour(),180)">Quick tour</button>

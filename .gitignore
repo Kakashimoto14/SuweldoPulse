@@ -6,3 +6,7 @@ signing/
 
 # Source kits are delivered separately, not committed
 *.zip
+*.ipa
+ios/SweldoPulse.xcodeproj/
+ios/SweldoPulse/WebAssets/
+ios/SweldoPulse/Assets.xcassets/

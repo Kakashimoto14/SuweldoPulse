@@ -9,7 +9,7 @@ CODE=$(python3 -c "a,b,c=map(int,'$VER'.split('.'));print(a*10000+b*100+c)")
 KS=${KEYSTORE:-signing/sweldopulse.jks}; KPASS=${KEYSTORE_PASS:-sweldopulse}; ALIAS=${KEY_ALIAS:-sweldo}
 B=build; rm -rf "$B"; mkdir -p "$B/assets/fonts" "$B/gen" "$B/classes"
 
-cp index.html app.css app.js manifest.json version.json icon.svg icon-maskable.svg icon-192.png icon-512.png "$B/assets/"
+cp index.html app.css app.js manifest.json version.json holidays.json icon.svg icon-maskable.svg icon-192.png icon-512.png "$B/assets/"
 cp fonts/*.woff2 "$B/assets/fonts/"
 if [ -f support-qr.png ]; then cp support-qr.png "$B/assets/"; fi
 

@@ -612,5 +612,30 @@ test('Quick tour: short, plain steps that end on Settings', () => {
   assert.ok(appCode.includes("label: 'Quick tour', fn: startTour"), 'setup offers the tour');
 });
 
+
+test('v2.14.0 iOS & Dual Download: native iOS project, dual workflow, download page & Safari polish', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const dl = fs.readFileSync(path.join(ROOT, 'download.html'), 'utf8');
+  const css = fs.readFileSync(path.join(ROOT, 'app.css'), 'utf8');
+  const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
+  const sh = fs.readFileSync(path.join(ROOT, 'scripts/build_apk.sh'), 'utf8');
+  const iosSh = fs.readFileSync(path.join(ROOT, 'scripts/build_ios.sh'), 'utf8');
+  const wf = fs.readFileSync(path.join(ROOT, '.github/workflows/build-apk.yml'), 'utf8');
+  const vc = JSON.parse(fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8'));
+  assert.ok(fs.existsSync(path.join(ROOT, 'ios/project.yml')));
+  assert.ok(fs.existsSync(path.join(ROOT, 'ios/SweldoPulse/ViewController.swift')));
+  assert.ok(fs.existsSync(path.join(ROOT, 'ios/SweldoPulse/LocalServer.swift')));
+  assert.ok(iosSh.includes('SweldoPulse.ipa') && wf.includes('SweldoPulse.ipa'));
+  assert.ok(sh.includes('holidays.json'));
+  assert.ok(sw.includes('ignoreSearch: true') && sw.includes("caches.match('./index.html')"));
+  assert.ok(html.includes('apple-mobile-web-app-status-bar-style'));
+  assert.ok(css.includes('-webkit-touch-callout: none') && css.includes('font-size:16px'));
+  assert.ok(dl.includes('/android') && dl.includes('/ios') && dl.includes('#install-ios'));
+  assert.ok((vc.redirects || []).some(r => r.source === '/ios'));
+  assert.ok((vc.redirects || []).some(r => r.source === '/download'));
+  assert.ok(appCode.includes('newer && hasNativeUpdater() && rel && rel.apkUrl'));
+  assert.ok(appCode.includes("idbPut('sp_rev_' + key, rev)"));
+});
+
 console.log(`\nAll ${passed} SweldoPulse QA tests finished.`);
 if (process.exitCode) process.exit(process.exitCode);

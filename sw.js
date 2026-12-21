@@ -1,7 +1,8 @@
-const CACHE_NAME = 'sweldopulse-v2134';
+const CACHE_NAME = 'sweldopulse-v2140';
 const ASSETS = [
   './',
   './index.html',
+  './download.html',
   './app.css',
   './app.js',
   './manifest.json',
@@ -18,9 +19,7 @@ const ASSETS = [
 ];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS))
-  );
+  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)));
   self.skipWaiting();
 });
 
@@ -36,10 +35,7 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   const url = new URL(req.url);
-
-  if (url.origin !== location.origin) {
-    return;
-  }
+  if (url.origin !== location.origin) return;
 
   if (
     req.mode === 'navigate' ||
@@ -51,20 +47,19 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(req)
         .then((res) => {
-          // Only cache good responses; a 404/500 must never replace the working offline copy.
           if (res && res.ok && res.type === 'basic') {
             const copy = res.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
           }
           return res;
         })
-        .catch(() => caches.match(req))
+        .catch(() => caches.match(req, { ignoreSearch: true }).then((c) => c || (req.mode === 'navigate' ? caches.match('./index.html') : undefined)))
     );
     return;
   }
 
   event.respondWith(
-    caches.match(req).then((cached) => cached || fetch(req).then((res) => {
+    caches.match(req, { ignoreSearch: true }).then((cached) => cached || fetch(req).then((res) => {
       if (res && res.ok && res.type === 'basic' && req.method === 'GET') {
         const copy = res.clone();
         caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
@@ -77,15 +72,12 @@ self.addEventListener('fetch', (event) => {
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   if (event.action === 'dismiss') return;
-
   const targetUrl = event.action === 'log-shift' ? './index.html#log-shift' : './index.html';
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
       for (const client of clientList) {
         if ('focus' in client) {
-          if (event.action === 'log-shift' && 'navigate' in client) {
-            client.navigate(targetUrl);
-          }
+          if (event.action === 'log-shift' && 'navigate' in client) client.navigate(targetUrl);
           return client.focus();
         }
       }
