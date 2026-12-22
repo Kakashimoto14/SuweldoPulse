@@ -612,6 +612,25 @@ if(window.AndroidBridge){
           <p class="note" id="t13-tax-note">PH NIRC (TRAIN): 13th-month pay &amp; other bonuses up to ₱90,000/year are 100% tax-exempt.</p>
         </div>
       </details>
+
+      <details class="card fold" id="final-pay">
+        <summary>
+          <div><p class="card-t">Final pay estimator</p><p class="card-s">Estimate remaining pay when employment ends</p></div>
+          <svg class="ic"><use href="#i-d"/></svg>
+        </summary>
+        <div class="body stack" style="gap:10px">
+          <p class="note">Enter amounts not already included in your recorded payslips. Leave conversion depends on your contract and company policy; this is an estimate, not a legal entitlement decision.</p>
+          <div class="row between"><label class="k" for="fp-wages">Unpaid wages / last cutoff</label><label class="money-field" style="width:144px"><span>₱</span><input id="fp-wages" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00" oninput="calcFinalPay()"></label></div>
+          <div class="row between"><label class="k" for="fp-13th">Accrued 13th-month pay</label><label class="money-field" style="width:144px"><span>₱</span><input id="fp-13th" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00" oninput="calcFinalPay()"></label></div>
+          <div class="row between"><label class="k" for="fp-leave">Convertible unused leave</label><label class="money-field" style="width:144px"><span>₱</span><input id="fp-leave" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00" oninput="calcFinalPay()"></label></div>
+          <div class="row between"><label class="k" for="fp-other">Other payable amounts</label><label class="money-field" style="width:144px"><span>₱</span><input id="fp-other" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00" oninput="calcFinalPay()"></label></div>
+          <div class="row between"><label class="k" for="fp-ded">Outstanding lawful deductions</label><label class="money-field" style="width:144px"><span>₱</span><input id="fp-ded" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00" oninput="calcFinalPay()"></label></div>
+          <div class="divider"></div>
+          <div class="row between"><span class="sub">Total estimated earnings</span><b class="num" id="fp-gross">₱0.00</b></div>
+          <div class="row between"><span class="sub">Deductions</span><b class="num neg" id="fp-deductions">−₱0.00</b></div>
+          <div class="row between"><span class="k">Estimated final pay</span><b class="num pos-ok" id="fp-net" aria-live="polite">₱0.00</b></div>
+        </div>
+      </details>
       </div>
       </div>
     </section>
