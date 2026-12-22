@@ -653,7 +653,7 @@ test('iOS notification scheduling: minute parameter does not shadow Swift.min', 
   const swift = fs.readFileSync(path.join(ROOT, 'ios/SweldoPulse/ViewController.swift'), 'utf8');
   assert.ok(/private func scheduleDaily\(enabled: Bool, hour: Int, minute: Int\)/.test(swift));
   assert.ok(/private func scheduleDues\(enabled: Bool, hour: Int, minute: Int, json: String\)/.test(swift));
-  assert.ok(swift.includes('dc.minute = max(0, Swift.min(59, minute))'), 'minute is clamped without shadowing Swift.min');
+  assert.strictEqual((swift.match(/dc\\.minute = max\\(0, Swift\\.min\\(59, minute\\)\\)/g) || []).length, 2, 'both daily and due reminders clamp minute without shadowing Swift.min');
   assert.ok(swift.includes('scheduleDaily(enabled: (b["enabled"] as? Bool) ?? false, hour: (b["hour"] as? Int) ?? 22, minute: (b["min"] as? Int) ?? 0)'), 'daily reminder call uses the renamed Swift argument label');
   assert.ok(swift.includes('scheduleDues(enabled: (b["enabled"] as? Bool) ?? false, hour: (b["hour"] as? Int) ?? 9, minute: (b["min"] as? Int) ?? 0, json:'), 'due reminder call uses the renamed Swift argument label');
   assert.ok(!/dc\.minute = max\(0, min\(59, min\)\)/.test(swift));
@@ -668,6 +668,12 @@ test('Release pipeline: PRs build native APK/IPA, only versioned tags publish re
   assert.ok(iosJob.includes("github.event_name == 'pull_request'"), 'iOS IPA build runs on PRs');
   assert.ok(releaseJob.includes("if: startsWith(github.ref, 'refs/tags/')"), 'release is tag-only');
   assert.ok(wf.includes('GITHUB_EVENT_NAME') && wf.includes('pull_request'), 'PR signing does not enforce the production certificate pin');
+  const dl = fs.readFileSync(path.join(ROOT, 'download.html'), 'utf8');
+  const vc = JSON.parse(fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8'));
+  assert.ok(dl.includes("tag === expected"), 'download page requires release tag to match version.json');
+  assert.ok(dl.includes("'SweldoPulse-v' + expected + '.' + ext"), 'download page selects exact versioned assets');
+  assert.ok((vc.redirects || []).some(x => x.source === '/android' && x.destination.includes('download.html')));
+  assert.ok((vc.redirects || []).some(x => x.source === '/ios' && x.destination.includes('download.html')));
 });
 test('Web security headers: HSTS, opener/resource isolation and legacy policy disabled', () => {
   const v = JSON.parse(fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8'));
