@@ -78,7 +78,19 @@ const PH_WAGE_PRESETS = {
   r11_nonagri: { rate: 67.50, daily: 540, chip: 'Region XI' },
   r2_nonagri: { rate: 66.25, daily: 530, chip: 'Region II' },
   r12_2027: { rate: 62.63, daily: 501, chip: 'Region XII' },
-  r5_nonagri: { rate: 60.00, daily: 480, chip: 'Region V' }
+  r5_nonagri: { rate: 60.00, daily: 480, chip: 'Region V' },
+  r3_2027: { rate: 80.63, daily: 645, chip: 'Region III' },
+  r3_aurora: { rate: 75.63, daily: 605, chip: 'Region III' },
+  r12_nonagri: { rate: 59.50, daily: 476, chip: 'Region XII' },
+  car_2027: { rate: 68.13, daily: 545, chip: 'CAR' },
+  car: { rate: 63.13, daily: 505, chip: 'CAR' },
+  r4b: { rate: 56.88, daily: 455, chip: 'Region IV-B' },
+  r8: { rate: 58.75, daily: 470, chip: 'Region VIII' },
+  r9: { rate: 58.00, daily: 464, chip: 'Region IX' },
+  r10: { rate: 62.50, daily: 500, chip: 'Region X' },
+  r13_2027: { rate: 62.25, daily: 498, chip: 'Region XIII' },
+  r13: { rate: 59.38, daily: 475, chip: 'Region XIII' },
+  barmm: { rate: 57.63, daily: 461, chip: 'BARMM' }
 };
 const WORK_PROFILES = {
   crew: { label: 'Working Student / Part-Time Crew', schedule: 'semi', preHolidayRule: false, holidayExclBasic: true, ndRate: 0.10, otThreshold: 8, autoDeduct: true, deductMode: 'first', statMinGross: 2000, mwe: true },
@@ -424,11 +436,12 @@ function stepPeriod(dir) {
 /* ================= holidays (PH) ================= */
 const HOL_FIXED = { '01-01': ["New Year's Day", 2], '04-09': ['Araw ng Kagitingan', 2], '05-01': ['Labor Day', 2], '06-12': ['Independence Day', 2], '11-30': ['Bonifacio Day', 2], '12-25': ['Christmas Day', 2], '12-30': ['Rizal Day', 2],
   '08-21': ['Ninoy Aquino Day', 1.3], '11-01': ["All Saints' Day", 1.3], '12-08': ['Immaculate Conception', 1.3], '12-31': ['Last Day of the Year', 1.3] };
+// "expected" = the date is not proclaimed yet (Eid follows the moon), so the app asks people to confirm it.
 const HOL_YEAR = {
   2026: { '02-17': ['Chinese New Year', 1.3], '03-20': ["Eid'l Fitr", 2], '04-02': ['Maundy Thursday', 2], '04-03': ['Good Friday', 2], '04-04': ['Black Saturday', 1.3], '05-27': ["Eid'l Adha", 2], '11-02': ["All Souls' Day", 1.3], '12-24': ['Christmas Eve', 1.3] },
-  2027: { '02-06': ['Chinese New Year', 1.3], '03-10': ["Eid'l Fitr", 2], '03-25': ['Maundy Thursday', 2], '03-26': ['Good Friday', 2], '03-27': ['Black Saturday', 1.3], '05-17': ["Eid'l Adha", 2], '11-02': ["All Souls' Day", 1.3], '12-24': ['Christmas Eve', 1.3] },
-  2028: { '01-26': ['Chinese New Year', 1.3], '02-27': ["Eid'l Fitr", 2], '04-13': ['Maundy Thursday', 2], '04-14': ['Good Friday', 2], '04-15': ['Black Saturday', 1.3], '05-05': ["Eid'l Adha", 2], '11-02': ["All Souls' Day", 1.3], '12-24': ['Christmas Eve', 1.3] },
-  2029: { '02-13': ['Chinese New Year', 1.3], '02-14': ["Eid'l Fitr", 2], '03-29': ['Maundy Thursday', 2], '03-30': ['Good Friday', 2], '03-31': ['Black Saturday', 1.3], '04-24': ["Eid'l Adha", 2], '11-02': ["All Souls' Day", 1.3], '12-24': ['Christmas Eve', 1.3] }
+  2027: { '02-06': ['Chinese New Year', 1.3], '03-10': ["Eid'l Fitr", 2, 'expected'], '03-25': ['Maundy Thursday', 2], '03-26': ['Good Friday', 2], '03-27': ['Black Saturday', 1.3], '05-17': ["Eid'l Adha", 2, 'expected'], '11-02': ["All Souls' Day", 1.3], '12-24': ['Christmas Eve', 1.3] },
+  2028: { '01-26': ['Chinese New Year', 1.3], '02-27': ["Eid'l Fitr", 2, 'expected'], '04-13': ['Maundy Thursday', 2], '04-14': ['Good Friday', 2], '04-15': ['Black Saturday', 1.3], '05-05': ["Eid'l Adha", 2, 'expected'], '11-02': ["All Souls' Day", 1.3], '12-24': ['Christmas Eve', 1.3] },
+  2029: { '02-13': ['Chinese New Year', 1.3], '02-14': ["Eid'l Fitr", 2, 'expected'], '03-29': ['Maundy Thursday', 2], '03-30': ['Good Friday', 2], '03-31': ['Black Saturday', 1.3], '04-24': ["Eid'l Adha", 2, 'expected'], '11-02': ["All Souls' Day", 1.3], '12-24': ['Christmas Eve', 1.3] }
 };
 // Easter Sunday (Gregorian computus) — Holy Week is known for every year, not only the table above.
 function easterSunday(y) {
@@ -463,7 +476,7 @@ function sanitizeHolidayPack(j) {
     Object.keys(src).filter(md => /^\d{2}-\d{2}$/.test(md)).slice(0, 60).forEach(md => {
       const v = src[md]; if (!Array.isArray(v)) return;
       const mult = +v[1];
-      if ([0, 1.3, 2].includes(mult)) dst[md] = [String(v[0] || 'Holiday').slice(0, 60), mult];
+      if ([0, 1.3, 2].includes(mult)) dst[md] = [String(v[0] || 'Holiday').slice(0, 60), mult, ...(v[2] === 'expected' ? ['expected'] : [])];
     });
     out.years[y] = dst;
   });
@@ -497,9 +510,9 @@ function baseHolidayFor(ds) {
   const own = customHolidays().find(h => h.date === ds);
   if (own) return own.mult > 0 ? { name: own.name, mult: own.mult, kind: own.mult >= 2 ? 'regular' : 'special', custom: true } : null;
   const remoteYear = remoteHolidays().years[y];
-  if (remoteYear && remoteYear[md]) { const r = remoteYear[md]; return r[1] > 0 ? { name: r[0], mult: r[1], kind: r[1] >= 2 ? 'regular' : 'special' } : null; }
+  if (remoteYear && remoteYear[md]) { const r = remoteYear[md]; return r[1] > 0 ? { name: r[0], mult: r[1], kind: r[1] >= 2 ? 'regular' : 'special', estimated: r[2] === 'expected' } : null; }
   const h = (HOL_YEAR[y] && HOL_YEAR[y][md]) || HOL_FIXED[md] || (!HOL_YEAR[y] && !remoteYear && holyWeekFor(y)[md]);
-  if (h) return { name: h[0], mult: h[1], kind: h[1] >= 2 ? 'regular' : 'special', estimated: !holidayYearConfirmed(y) };
+  if (h) return { name: h[0], mult: h[1], kind: h[1] >= 2 ? 'regular' : 'special', estimated: h[2] === 'expected' || !holidayYearConfirmed(y) };
   if (d.getMonth() === 7 && d.getDay() === 1 && d.getDate() + 7 > 31) return { name: 'National Heroes Day', mult: 2, kind: 'regular' };
   return null;
 }
@@ -736,6 +749,11 @@ function firstCutoffRecordedStat(firstKey, firstGross, firstBasic, mode, minG) {
   // mode === 'last': 1st cutoff deducts Pag-IBIG only; SSS & PhilHealth are taken on 2nd cutoff
   return { sss: 0, ph: 0, pi: fPi, fromRecord: false };
 }
+// How many Monday–Sunday pay weeks end in a "YYYY-MM" month (4 or 5 Sundays).
+function weeksEndingIn(ym) {
+  const [y, m] = ym.split('-').map(Number), days = new Date(y, m, 0).getDate(), firstSun = 1 + (7 - new Date(y, m - 1, 1).getDay()) % 7;
+  return Math.floor((days - firstSun) / 7) + 1;
+}
 function estimateStatutory(key, gross, basic, ignoreJobFilter = false) {
   const sch = settings.schedule;
   const isSemi = sch === 'semi' || sch === 'semi25';
@@ -866,22 +884,26 @@ function estimateStatutory(key, gross, basic, ignoreJobFilter = false) {
       f = 1; sssNote = 'monthly'; phNote = 'monthly';
     }
   } else {
-    // Weekly schedule: use actual month total once multiple weeks exist (otherwise 4-week monthly projection), 1/4 per week
-    const moShifts = shifts.filter(s => s.date.startsWith(ym) && isShiftActive(s) && (ignoreJobFilter || matchJobFilter(s)));
+    // Weekly schedule: a week belongs to the month it ends in. Spread the monthly share over that month's 4 or 5 weeks,
+    // so five-payday months never take more than one full month of SSS / PhilHealth / Pag-IBIG.
+    const weeks = weeksEndingIn(ym);
+    const moShifts = shifts.filter(s => dstr(periodOf(s.date, 'weekly').end).startsWith(ym) && isShiftActive(s) && (ignoreJobFilter || matchJobFilter(s)));
     const monthActual = r2(moShifts.reduce((a, s) => a + s.gross, 0));
     const monthBasicActual = r2(moShifts.reduce((a, s) => a + shiftBasicPay(s), 0));
     const moWeeks = new Set(moShifts.map(s => periodOf(s.date, 'weekly').key)).size;
-    monthly = moWeeks >= 3 ? monthActual : Math.max(monthActual, r2(gross * 4));
-    monthlyBasic = moWeeks >= 3 ? monthBasicActual : Math.max(monthBasicActual, r2(basePay * 4));
+    // Use the actual month total once nearly all weeks are logged, otherwise project from this week.
+    const nearlyDone = moWeeks >= weeks - 1;
+    monthly = nearlyDone ? monthActual : Math.max(monthActual, r2(gross * weeks));
+    monthlyBasic = nearlyDone ? monthBasicActual : Math.max(monthBasicActual, r2(basePay * weeks));
     msc = sssMscOf(monthly);
     piRate = piRateOf(monthlyBasic);
-    pi = r2(Math.min(50, basePay * piRate));
+    pi = r2(Math.min(200 / weeks, basePay * piRate));
     if (minG > 0 && gross < minG) {
       sss = 0; ph = 0; f = 0; skippedLow = true; sssNote = `below ${peso(minG)}`; phNote = sssNote;
     } else {
-      sss = r2(msc * 0.05 / 4);
-      ph = r2(phMonthlyOf(monthlyBasic) / 4);
-      f = 0.25; sssNote = 'weekly (1/4)'; phNote = sssNote;
+      sss = r2(msc * 0.05 / weeks);
+      ph = r2(phMonthlyOf(monthlyBasic) / weeks);
+      f = 1 / weeks; sssNote = `weekly (1/${weeks})`; phNote = sssNote;
     }
   }
 
@@ -1454,7 +1476,7 @@ function renderHome() {
     .sort((a, b) => b.date.localeCompare(a.date) || b.st.localeCompare(a.st) || b.id - a.id);
   const rec = recItems.slice(0, 3);
   setText($('recent-h'), 'Recent');
-  setHTML($('recent-list'), rec.length ? rec.map(x => x.k === 'g' ? gigRow(x.o, false) : shiftRow(x.o, false)).join('') : `<div class="empty"><b>Nothing logged yet</b>Tap “Log shift” or “Bulk week” to see your pay build up.</div>`);
+  setHTML($('recent-list'), rec.length ? rec.map(x => x.k === 'g' ? gigRow(x.o, false) : shiftRow(x.o, false)).join('') : `<div class="empty"><b>Nothing logged yet</b>Tap “Log shift” or “Log week” to see your pay build up.</div>`);
   const lb = +localStorage.getItem(BK_KEY) || 0, nag = $('backup-nag'), need = shifts.length && (!lb || Date.now() - lb > 14 * 864e5);
   nag.classList.toggle('hidden', !need); if (need) setText(nag, `⚠ ${lb ? 'Last backup was over 2 weeks ago' : 'You have no backup yet'} — tap to back up`);
   renderTimer();
@@ -3444,7 +3466,7 @@ function renderCustomHolidays() {
   if (st) {
     const missing = [y, y + 1].filter(x => !holidayYearConfirmed(x));
     const r = remoteHolidays();
-    setText(st, missing.length ? `Holiday list for ${missing.join(' & ')} is estimated (Holy Week is computed). Check official proclamations and add missing days here.` : `Holiday list up to date${r.updated ? ' (updated ' + r.updated + ')' : ''}.`);
+    setText(st, missing.length ? `Holiday list for ${missing.join(' & ')} is estimated (Holy Week is computed). Check official proclamations and add missing days here.` : `Holiday list up to date${r.updated ? ' (updated ' + r.updated + ')' : ''}. Eid dates marked “estimated” can still move.`);
   }
 }
 function addCustomHoliday() {

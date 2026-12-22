@@ -108,7 +108,7 @@ const api = vm.runInContext(`({
   calcPay, totals, ndOverlapMin, holidayFor, nextDayMultFor, periodOf, periodData,
   shiftsIn, estimateStatutory, computeSmart13th, parseScheduleText, resolveTimeRange, semver, sanitizeRestoredSettings,
   recalcDay, getShifts: () => shifts, periodFromKey, normalizeCompactTimes, easterSunday, holyWeekFor, ndOptionValue,
-  unworkedRegularHolidays, suggestedHolidayPay, normalizeExpenses, readStoredJSON, dayTypeName, baseHolidayFor
+  weeksEndingIn, sanitizeHolidayPack, unworkedRegularHolidays, suggestedHolidayPay, normalizeExpenses, readStoredJSON, dayTypeName, baseHolidayFor
 })`, ctx);
 
 let passed = 0;
@@ -720,6 +720,61 @@ test('PH Statutory Protocol (2026–2027): 2nd-cutoff actuals, smart 1st-cutoff 
   assert.strictEqual(hi.d.pi, 100.00);   // 50% of ₱200 cap
   // Cutoff taxable = 20,000 - 875 - 500 - 100 = 18,525 -> BIR semi-monthly: 937.50 + (18525 - 16666.6667) * 0.20 = 1,309.17!
   assert.strictEqual(hi.d.tax, 1309.17);
+});
+
+test('Weekly pay: a five-payday month never takes more than one month of SSS, PhilHealth and Pag-IBIG', () => {
+  assert.strictEqual(api.weeksEndingIn('2027-05'), 5);
+  assert.strictEqual(api.weeksEndingIn('2027-02'), 4);
+  const keep = { schedule: api.settings.schedule, autoDeduct: api.settings.autoDeduct, statMinGross: api.settings.statMinGross, mwe: api.settings.mwe };
+  api.setSettings({ schedule: 'weekly', autoDeduct: true, statMinGross: 0, mwe: true });
+  const run = (first, weeks) => {
+    const list = [], keys = [];
+    for (let w = 0; w < weeks; w++) {
+      const mon = new Date(+first.slice(0, 4), +first.slice(5, 7) - 1, +first.slice(8) + w * 7);
+      for (let i = 0; i < 5; i++) {
+        const d = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + i);
+        const ds = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        if (!i) keys.push(ds);
+        list.push({ id: w * 10 + i + 1, date: ds, startTime: '08:00', endTime: '16:00', multiplier: 1, hourlyRate: 200, reg: 8, ot: 0, nd: 0, ndPay: 0, otPay: 0, gross: 1600, status: 'worked', jobId: 'job_main' });
+      }
+    }
+    api.setShifts(list);
+    const sum = f => Math.round(keys.reduce((a, k) => a + api.periodData(k).d[f], 0) * 100) / 100;
+    return { sss: sum('sss'), ph: sum('ph'), pi: sum('pi') };
+  };
+  assert.deepStrictEqual(run('2027-04-26', 5), { sss: 1750, ph: 1000, pi: 200 }); // weeks ending May 2–30: ₱40,000
+  assert.deepStrictEqual(run('2027-02-01', 4), { sss: 1600, ph: 800, pi: 200 });  // weeks ending Feb 7–28: ₱32,000
+  api.setShifts([]); api.setSettings(keep);
+});
+
+test('2027 wage list: held NCR step is labelled, new regional rates and every region are present', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const sel = html.slice(html.indexOf('id="set-area"'), html.indexOf('</select>', html.indexOf('id="set-area"')));
+  const opts = [...sel.matchAll(/<option value="([^"]+)">([^<]+)</g)].filter(m => m[1] !== 'custom');
+  assert.deepStrictEqual(opts.map(m => m[1]).sort(), Object.keys(api.PH_WAGE_PRESETS).sort());
+  opts.forEach(([, k, label]) => {
+    const p = api.PH_WAGE_PRESETS[k];
+    assert.ok(label.includes(`₱${p.daily}/day`), `${k} label shows its daily rate`);
+    assert.ok(Math.abs(p.rate * 8 - p.daily) <= 0.05, `${k} hourly rate matches its daily rate`);
+  });
+  assert.ok(/₱780\/day \(on hold in court\)/.test(sel) && /₱743\/day \(on hold in court\)/.test(sel));
+  assert.strictEqual(api.PH_WAGE_PRESETS.r3_2027.daily, 645);
+});
+
+test('Eid dates that are not proclaimed yet are shown as estimated', () => {
+  ['2027-03-10', '2027-05-17'].forEach(d => { const h = api.baseHolidayFor(d); assert.strictEqual(h.mult, 2); assert.ok(h.estimated, d); });
+  assert.ok(!api.baseHolidayFor('2027-03-26').estimated);
+  assert.ok(!api.baseHolidayFor('2026-05-27').estimated);
+  const pack = api.sanitizeHolidayPack(JSON.parse(fs.readFileSync(path.join(ROOT, 'holidays.json'), 'utf8')));
+  assert.strictEqual(pack.years['2027']['03-10'][2], 'expected');
+  assert.strictEqual(pack.years['2027']['03-26'].length, 2);
+});
+
+test('Android: a stopped web view is rebuilt, and the app link file has a real fingerprint', () => {
+  const java = fs.readFileSync(path.join(ROOT, 'android/java/com/kakashimoto14/sweldopulse/MainActivity.java'), 'utf8');
+  assert.ok(/onRenderProcessGone\(WebView v, RenderProcessGoneDetail detail\)/.test(java));
+  const links = JSON.parse(fs.readFileSync(path.join(ROOT, '.well-known/assetlinks.json'), 'utf8'));
+  assert.ok(links[0].target.sha256_cert_fingerprints.every(f => /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/.test(f)));
 });
 
 console.log(`\nAll ${passed} SweldoPulse QA tests finished.`);
