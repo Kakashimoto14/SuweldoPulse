@@ -119,6 +119,14 @@ function loadState() {
   const stored = readStoredJSON(SETTINGS_KEY);
   const raw = stored.raw, parsed = (stored.val && typeof stored.val === 'object' && !Array.isArray(stored.val)) ? stored.val : null;
   if (parsed) { delete parsed.__proto__; settings = { ...settings, ...parsed }; }
+  // NCR-27's Jan 2027 tranche remains under litigation; migrate only users who explicitly selected that preset.
+  let migratedNcr27 = false;
+  if (settings.calabarzonArea === 'ncr_2027_nonagri') {
+    settings.calabarzonArea = 'ncr_nonagri'; settings.hourlyRate = PH_WAGE_PRESETS.ncr_nonagri.rate; migratedNcr27 = true;
+  } else if (settings.calabarzonArea === 'ncr_2027_retail') {
+    settings.calabarzonArea = 'ncr_retail'; settings.hourlyRate = PH_WAGE_PRESETS.ncr_retail.rate; migratedNcr27 = true;
+  }
+  if (migratedNcr27) { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) {} }
   if (!settings.themeMode) settings.themeMode = raw ? (settings.darkMode ? 'dark' : 'light') : 'system';
   if (settings.autoDeduct === null || settings.autoDeduct === undefined) settings.autoDeduct = !(raw && (settings.sss + settings.philhealth + settings.pagibig + settings.tax) > 0);
   if (!settings.last || !settings.last.start) settings.last = { start: '16:00', end: '22:00', brk: 0 };
