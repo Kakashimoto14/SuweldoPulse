@@ -140,9 +140,9 @@ final class ViewController: UIViewController, WKScriptMessageHandler, WKNavigati
         case "sendTestNotification":
             postNotif(id: "sp_test", title: "SweldoPulse alerts active", body: "Shift reminders, due alerts, and planned-shift nudges are ready on iOS.", tab: "budget-dues")
         case "scheduleReminder":
-            scheduleDaily(enabled: (b["enabled"] as? Bool) ?? false, hour: (b["hour"] as? Int) ?? 22, min: (b["min"] as? Int) ?? 0)
+            scheduleDaily(enabled: (b["enabled"] as? Bool) ?? false, hour: (b["hour"] as? Int) ?? 22, minute: (b["min"] as? Int) ?? 0)
         case "scheduleDueItems":
-            scheduleDues(enabled: (b["enabled"] as? Bool) ?? false, hour: (b["hour"] as? Int) ?? 9, min: (b["min"] as? Int) ?? 0, json: (b["itemsJson"] as? String) ?? "[]")
+            scheduleDues(enabled: (b["enabled"] as? Bool) ?? false, hour: (b["hour"] as? Int) ?? 9, minute: (b["min"] as? Int) ?? 0, json: (b["itemsJson"] as? String) ?? "[]")
         case "schedulePlannedList":
             schedulePlans(enabled: (b["enabled"] as? Bool) ?? false, json: (b["shiftsJson"] as? String) ?? "[]")
         default: break
@@ -191,7 +191,7 @@ final class ViewController: UIViewController, WKScriptMessageHandler, WKNavigati
             let cal = Calendar.current
             for (i, item) in arr.prefix(15).enumerated() {
                 guard let ds = item["dueDate"] as? String, let d = fmt.date(from: ds) else { continue }
-                var dc = cal.dateComponents([.year, .month, .day], from: d); dc.hour = max(0, min(23, hour)); dc.minute = max(0, min(59, min))
+                var dc = cal.dateComponents([.year, .month, .day], from: d); dc.hour = max(0, min(23, hour)); dc.minute = max(0, Swift.min(59, minute))
                 guard let fire = cal.date(from: dc), fire > Date() else { continue }
                 let c = UNMutableNotificationContent(); c.title = "\((item["name"] as? String) ?? "Due item") — Due today"
                 c.body = String(format: "₱%.2f due today. Tap to review.", (item["amount"] as? Double) ?? 0); c.sound = .default; c.userInfo = ["tab": "budget-dues"]
