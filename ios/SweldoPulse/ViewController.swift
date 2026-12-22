@@ -236,7 +236,22 @@ final class ViewController: UIViewController, WKScriptMessageHandler, WKNavigati
     private static func canEval(_ p: LAPolicy) -> Bool { var e: NSError?; return LAContext().canEvaluatePolicy(p, error: &e) }
     private static func autoBkURL() -> URL? { FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first?.appendingPathComponent("SweldoPulse-auto-backup.json") }
     private static func readAutoBackupSync() -> String { guard let u = autoBkURL(), let d = try? Data(contentsOf: u) else { return "" }; return String(data: d, encoding: .utf8) ?? "" }
-    private static func writeAutoBackupSync(_ s: String) { if let u = autoBkURL() { try? Data(s.utf8).write(to: u, options: .atomic) } }
+    private static func writeAutoBackupSync(_ s: String) {
+        guard let u = autoBkURL(), !s.isEmpty, s.utf8.count <= 20 * 1024 * 1024 else { return }
+        do {
+            try Data(s.utf8).write(to: u, options: .atomic)
+            try FileManager.default.setAttributes(
+                [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
+                ofItemAtPath: u.path
+            )
+            var values = URLResourceValues()
+            values.isExcludedFromBackup = true
+            var protectedURL = u
+            try protectedURL.setResourceValues(values)
+        } catch {
+            // Keep the last valid atomic backup; never replace it with a partial write.
+        }
+    }
     private static func deleteAutoBackupSync() { if let u = autoBkURL() { try? FileManager.default.removeItem(at: u) } }
     private static func parseHex(_ hex: String) -> UIColor? {
         let c = hex.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "#", with: "")
