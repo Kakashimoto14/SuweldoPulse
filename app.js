@@ -3668,7 +3668,7 @@ function openInstallHelp() {
   show('ih-inapp', inapp); show('ih-ios', ios && !inapp); show('ih-other', !ios && !inapp); show('ih-apk', !ios);
   openSheet('install-sheet');
 }
-const ipaDirectUrl = () => `https://github.com/${repoName()}/releases/latest/download/SweldoPulse.ipa`;
+const ipaDirectUrl = () => { const base = APP_LINKS.site || (isWebHost() ? location.origin : ''); return base ? `${base}/ios` : `https://github.com/${repoName()}/releases`; };
 function getApk() { openLink(apkDirectUrl()); toast('Downloading… Open the file when done.'); }
 function getIpa() { openLink(ipaDirectUrl()); toast('Downloading SweldoPulse.ipa… Open in SideStore or AltStore.'); }
 async function copyAppLink() { const ok = await copyText(appShareUrl()); toast(ok ? 'Link copied. Paste it in Chrome or Safari.' : appShareUrl()); }
