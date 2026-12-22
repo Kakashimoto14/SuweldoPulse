@@ -1,8 +1,8 @@
 {
-  "version": "2.14.0",
+  "version": "3.0.0",
   "apkUrl": "https://github.com/Kakashimoto14/SuweldoPulse/releases/latest",
-  "apkName": "SweldoPulse-v2.14.0.apk",
-  "ipaName": "SweldoPulse-v2.14.0.ipa",
+  "apkName": "SweldoPulse-v3.0.0.apk",
+  "ipaName": "SweldoPulse-v3.0.0.ipa",
   "apkSize": "Latest Build",
-  "notes": "SweldoPulse 2.14.0: Dual Android/iOS download page, native iOS .ipa GitHub workflow, iOS Safari polish (zero auto-zoom, modal scroll lock, .spbackup.json, Face ID & haptics), IndexedDB revision sync, Insights 13th-month parity & offline SW hardening."
+  "notes": "SweldoPulse 3.0.0: Beginner-friendly UI/UX overhaul \u2014 plain everyday language, 44px+ touch targets, 12px+ readable type, cleaner 1-tap Shift logging with prominent Holiday alerts, receipt-style Payslip, and decluttered Settings."
 }

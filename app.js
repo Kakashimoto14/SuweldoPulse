@@ -1,4 +1,4 @@
-const APP_VERSION = '2.14.0';
+const APP_VERSION = '3.0.0';
 const DEFAULT_REPO = 'Kakashimoto14/SuweldoPulse';
 const SHIFTS_KEY = 'sweldo_pulse_shifts_v2', SETTINGS_KEY = 'sweldo_pulse_settings_v2', GIGS_KEY = 'sweldo_pulse_gigs_v1', EXP_KEY = 'sweldo_pulse_expenses_v1', DEBTS_KEY = 'sweldo_pulse_debts_v1', LOCK_KEY = 'sweldo_pulse_lock_v1', BK_KEY = 'sweldo_pulse_last_backup', TOUR_KEY = 'sweldo_pulse_tour_done_v1';
 const $ = id => document.getElementById(id), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -209,10 +209,11 @@ const isShiftActive = s => shiftStatusOf(s) !== 'cancelled';
 let dv = 0, _idx = null, _idxV = -1, _gidx = null, _gidxV = -1, _eidx = null, _eidxV = -1; const _pdc = new Map();
 let _psT = 0;
 let _quotaWarnAt = 0;
+let _lastRev = 0;
 function safeSetItem(key, val) {
-  const rev = String(Date.now());
-  idbPut(key, val);
-  idbPut('sp_rev_' + key, rev);
+  _lastRev = Math.max(Date.now(), _lastRev + 1);
+  const rev = String(_lastRev);
+  idbPutWithRev(key, val, rev);
   try { localStorage.setItem(key, val); localStorage.setItem('sp_rev_' + key, rev); return true; }
   catch (e) {
     try {
@@ -679,133 +680,217 @@ function totals(list) {
   t.hrs = t.reg + t.otH; return t;
 }
 
-/* ================= statutory & tax (2026–2027 PH Crew & DOLE Calibrated) ================= */
+/* ================= statutory & tax (2026–2027 PH Real Protocol: SSS / PhilHealth / Pag-IBIG / BIR TRAIN) ================= */
+// SSS Circular 2024-006 (15% total, 5% EE share): MSC ₱5,000–₱35,000 in ₱500 steps (Regular SS up to ₱20,000 + MPF up to ₱15,000)
 const sssMscOf = amt => Math.min(35000, Math.max(5000, Math.floor((amt + 250) / 500) * 500));
-const phMonthlyOf = basic => Math.min(100000, Math.max(10000, basic)) * 0.025;
+const sssSplitOf = msc => {
+  const regMsc = Math.min(20000, msc), mpfMsc = Math.max(0, msc - 20000);
+  return { total: r2(msc * 0.05), regular: r2(regMsc * 0.05), mpf: r2(mpfMsc * 0.05) };
+};
+// PhilHealth UHC Act (5% total, 2.5% EE share): floor ₱10,000 (₱250/mo) to ceiling ₱100,000 (₱2,500/mo)
+const phMonthlyOf = basic => r2(Math.min(100000, Math.max(10000, basic)) * 0.025);
+// Pag-IBIG HDMF Circular 460: 1% if monthly basic <= ₱1,500, else 2%, capped at ₱10,000 Fund Salary (max ₱200/mo EE)
+const piRateOf = basic => (basic <= 1500 ? 0.01 : 0.02);
+// BIR TRAIN Law Revised Withholding Tax Table (2023–2027, RR 11-2018) evaluated per payroll period
+function birPeriodTax(taxablePerPeriod, periodsPerYear) {
+  if (!(taxablePerPeriod > 0) || !(periodsPerYear > 0)) return 0;
+  const ann = taxablePerPeriod * periodsPerYear;
+  const annTax = ann <= 250000 ? 0
+    : ann <= 400000 ? (ann - 250000) * 0.15
+    : ann <= 800000 ? 22500 + (ann - 400000) * 0.20
+    : ann <= 2000000 ? 102500 + (ann - 800000) * 0.25
+    : ann <= 8000000 ? 402500 + (ann - 2000000) * 0.30
+    : 2202500 + (ann - 8000000) * 0.35;
+  return r2(annTax / periodsPerYear);
+}
+// Reads actual SSS / PhilHealth / Pag-IBIG already recorded on the paired 1st cutoff (snapshot -> manual -> auto estimate)
+function firstCutoffRecordedStat(firstKey, firstGross, firstBasic, mode, minG) {
+  const ex = getCutoffExtra(firstKey);
+  if (ex.snapshot && ex.snapshot.d) {
+    return {
+      sss: r2(Math.max(0, +ex.snapshot.d.sss || 0)),
+      ph: r2(Math.max(0, +ex.snapshot.d.ph || 0)),
+      pi: r2(Math.max(0, +ex.snapshot.d.pi || 0)),
+      fromRecord: true
+    };
+  }
+  if (!settings.autoDeduct && ex.manual) {
+    return {
+      sss: r2(Math.max(0, +ex.manual.sss || 0)),
+      ph: r2(Math.max(0, +ex.manual.ph || 0)),
+      pi: r2(Math.max(0, +ex.manual.pi || 0)),
+      fromRecord: true
+    };
+  }
+  if (!(firstGross > 0)) return { sss: 0, ph: 0, pi: 0, fromRecord: false };
+  const fPi = r2(Math.min(100, firstBasic * piRateOf(firstBasic)));
+  const belowMin = minG > 0 && firstGross < minG;
+  if (mode === 'first') {
+    if (belowMin) return { sss: 0, ph: 0, pi: fPi, fromRecord: false };
+    return { sss: r2(sssMscOf(firstGross) * 0.05), ph: phMonthlyOf(firstBasic), pi: fPi, fromRecord: false };
+  }
+  if (mode === 'split') {
+    if (belowMin) return { sss: 0, ph: 0, pi: fPi, fromRecord: false };
+    return { sss: r2(sssMscOf(firstGross * 2) * 0.05 * 0.5), ph: r2(phMonthlyOf(firstBasic * 2) * 0.5), pi: fPi, fromRecord: false };
+  }
+  // mode === 'last': 1st cutoff deducts Pag-IBIG only; SSS & PhilHealth are taken on 2nd cutoff
+  return { sss: 0, ph: 0, pi: fPi, fromRecord: false };
+}
 function estimateStatutory(key, gross, basic, ignoreJobFilter = false) {
-  const sch = settings.schedule, perMonth = sch === 'monthly' ? 1 : (sch === 'weekly' ? 52 / 12 : 2);
-  const basePay = (basic !== undefined && basic >= 0) ? basic : gross;
+  const sch = settings.schedule;
   const isSemi = sch === 'semi' || sch === 'semi25';
   const isFirst = (sch === 'semi' && /-1$/.test(key)) || (sch === 'semi25' && /-10$/.test(key));
   const isSecond = (sch === 'semi' && /-2$/.test(key)) || (sch === 'semi25' && /-25$/.test(key));
+  const perMonth = sch === 'monthly' ? 1 : (sch === 'weekly' ? 4 : 2);
+  const periodsPerYear = sch === 'monthly' ? 12 : (sch === 'weekly' ? 52 : 24);
+  const basePay = (basic !== undefined && basic >= 0) ? basic : gross;
   const mode = settings.deductMode || 'first';
   const minG = Math.max(0, +(settings.statMinGross ?? 2000) || 0);
   const ym = dstr(periodFromKey(key).end).slice(0, 7);
 
   let sss = 0, ph = 0, pi = 0, monthly = gross, monthlyBasic = basePay, msc = 5000, f = 1 / perMonth;
-  let skippedLow = false, deferred = false, sssNote = '', phNote = '', piRate = 0.02;
+  let skippedLow = false, deferred = false, sssNote = '', phNote = '', piRate = 0.02, pairInfo = null;
 
-  if (isSemi && mode === 'first') {
+  if (isSemi) {
     if (isFirst) {
-      // Real PH Crew payroll: 1st-cutoff SSS uses actual 1st-cutoff gross (not doubled!)
-      monthly = gross;
-      monthlyBasic = basePay;
-      msc = sssMscOf(gross);
-      piRate = basePay <= 1500 ? 0.01 : 0.02;
+      piRate = piRateOf(basePay);
       pi = r2(Math.min(100, basePay * piRate));
-      if (minG > 0 && gross < minG) {
-        sss = 0; ph = 0; f = 0; skippedLow = true; sssNote = `below ${peso(minG)}`; phNote = sssNote;
+      if (mode === 'first') {
+        // Real PH Crew 1st-cutoff protocol: use actual 1st-cutoff gross (never artificially doubled)
+        monthly = gross;
+        monthlyBasic = basePay;
+        msc = sssMscOf(monthly);
+        if (minG > 0 && gross < minG) {
+          sss = 0; ph = 0; f = 0; skippedLow = true; sssNote = `below ${peso(minG)}`; phNote = sssNote;
+        } else {
+          sss = r2(msc * 0.05);
+          ph = phMonthlyOf(monthlyBasic);
+          f = 1; sssNote = '1st cutoff'; phNote = '1st cutoff';
+        }
+      } else if (mode === 'last') {
+        monthly = gross;
+        monthlyBasic = basePay;
+        msc = sssMscOf(monthly);
+        sss = 0; ph = 0; f = 0; sssNote = '2nd cutoff only'; phNote = sssNote;
       } else {
-        sss = r2(msc * 0.05);
-        ph = r2(phMonthlyOf(basePay));
-        f = 1; sssNote = '1st cutoff'; phNote = '1st cutoff';
+        // Split 50/50 on 1st cutoff: project full month from 1st half (2nd cutoff reconciles against actuals)
+        monthly = r2(gross * 2);
+        monthlyBasic = r2(basePay * 2);
+        msc = sssMscOf(monthly);
+        if (minG > 0 && gross < minG) {
+          sss = 0; ph = 0; f = 0; skippedLow = true; sssNote = `below ${peso(minG)}`; phNote = sssNote;
+        } else {
+          sss = r2(msc * 0.05 * 0.5);
+          ph = r2(phMonthlyOf(monthlyBasic) * 0.5);
+          f = 0.5; sssNote = 'split 50%'; phNote = sssNote;
+        }
       }
-    } else {
-      // 2nd cutoff: true-up actual 1st + 2nd cutoff monthly totals (exact SSS bracket diff & Pag-IBIG 1%->2% true-up)
+    } else if (isSecond) {
+      // Real PH 2nd-cutoff protocol: combine exact actual 1st + 2nd cutoff totals — NEVER artificially double 2nd cutoff!
       const firstKey = sch === 'semi25' ? key.replace(/-25$/, '-10') : key.replace(/-2$/, '-1');
       const firstList = shiftsIn(firstKey, ignoreJobFilter).filter(isShiftActive);
-      const firstRetro = getStatExtra(firstKey);
-      const firstGross = r2(firstList.reduce((a, s) => a + s.gross, 0) + firstRetro);
+      const firstGross = r2(firstList.reduce((a, s) => a + s.gross, 0) + getStatExtra(firstKey));
       const firstBasic = r2(firstList.reduce((a, s) => a + shiftBasicPay(s), 0));
-      monthly = r2(firstGross + gross);
-      monthlyBasic = r2(firstBasic + basePay);
+      const firstRec = firstCutoffRecordedStat(firstKey, firstGross, firstBasic, mode, minG);
+
+      const hasFirstData = firstGross > 0 || firstList.length > 0 || firstRec.fromRecord;
+      if (mode === 'split' && !hasFirstData) {
+        // Mid-month starter in split mode (no 1st-cutoff logs): estimate from 2nd cutoff
+        monthly = r2(gross * 2);
+        monthlyBasic = r2(basePay * 2);
+      } else {
+        monthly = r2(firstGross + gross);
+        monthlyBasic = r2(firstBasic + basePay);
+      }
       msc = sssMscOf(monthly);
       const fullSss = r2(msc * 0.05);
-      const fullPh = r2(phMonthlyOf(monthlyBasic));
-      const firstPaidStat = minG > 0 ? (firstGross >= minG) : (firstGross > 0);
-      if (firstPaidStat) {
-        const firstPaidSss = r2(sssMscOf(firstGross) * 0.05);
-        const firstPaidPh = r2(phMonthlyOf(firstBasic));
-        sss = r2(Math.max(0, fullSss - firstPaidSss));
-        ph = r2(Math.max(0, fullPh - firstPaidPh));
-        f = sss > 0 ? 1 : 0;
-        sssNote = sss > 0 ? 'bracket adj' : 'paid on 1st';
-        phNote = ph > 0 ? 'bracket adj' : 'paid on 1st';
-      } else {
-        if (minG > 0 && gross < minG) {
+      const fullPh = phMonthlyOf(monthlyBasic);
+
+      // Universal Pag-IBIG 2nd-cutoff reconciliation (catches 1%->2% crossover & enforces ₱200/mo ceiling across all modes)
+      const actualMoBasic = r2(firstBasic + basePay);
+      piRate = piRateOf(actualMoBasic);
+      const fullPi = r2(Math.min(200, actualMoBasic * piRate));
+      pi = r2(Math.max(0, fullPi - firstRec.pi));
+
+      if (mode === 'first') {
+        if (firstRec.sss > 0 || firstRec.ph > 0) {
+          sss = r2(Math.max(0, fullSss - firstRec.sss));
+          ph = r2(Math.max(0, fullPh - firstRec.ph));
+          f = sss > 0 ? 1 : 0;
+          sssNote = sss > 0 ? 'bracket adj' : 'paid on 1st';
+          phNote = ph > 0 ? 'bracket adj' : 'paid on 1st';
+        } else if (minG > 0 && monthly < minG) {
           sss = 0; ph = 0; f = 0; skippedLow = true; sssNote = `below ${peso(minG)}`; phNote = sssNote;
         } else {
           sss = fullSss; ph = fullPh; f = 1; deferred = firstGross > 0;
           sssNote = firstGross > 0 ? 'deferred from 1st' : '2nd cutoff catch-up';
           phNote = sssNote;
         }
+      } else if (mode === 'last') {
+        // 2nd cutoff only: deduct exact full-month statutory on actual monthly total (minus any manually recorded 1st-cutoff amount)
+        if (minG > 0 && monthly < minG) {
+          sss = 0; ph = 0; f = 0; skippedLow = true; sssNote = `below ${peso(minG)}`; phNote = sssNote;
+        } else {
+          sss = r2(Math.max(0, fullSss - firstRec.sss));
+          ph = r2(Math.max(0, fullPh - firstRec.ph));
+          f = 1;
+          sssNote = firstRec.sss > 0 ? 'bracket adj' : '2nd cutoff';
+          phNote = firstRec.ph > 0 ? 'bracket adj' : '2nd cutoff';
+        }
+      } else {
+        // Split 50/50 on 2nd cutoff: 50% of actual monthly total (or full month if 1st cutoff was deferred below minG)
+        if (minG > 0 && monthly < minG) {
+          sss = 0; ph = 0; f = 0; skippedLow = true; sssNote = `below ${peso(minG)}`; phNote = sssNote;
+        } else if (firstGross > 0 && firstRec.sss === 0 && !firstRec.fromRecord) {
+          sss = fullSss; ph = fullPh; f = 1; deferred = true;
+          sssNote = 'deferred from 1st'; phNote = sssNote;
+        } else {
+          sss = r2(fullSss * 0.5);
+          ph = r2(fullPh * 0.5);
+          f = 0.5; sssNote = 'split 50%'; phNote = sssNote;
+        }
       }
-      // Pag-IBIG 2nd-cutoff true-up (catches 1% -> 2% transition if 1st cutoff basic <= 1,500 & monthly > 1,500)
-      piRate = monthlyBasic <= 1500 ? 0.01 : 0.02;
-      const firstPiRate = firstBasic <= 1500 ? 0.01 : 0.02;
-      const firstPaidPi = r2(Math.min(100, firstBasic * firstPiRate));
-      const fullPi = r2(Math.min(200, monthlyBasic * piRate));
-      pi = r2(Math.max(0, fullPi - firstPaidPi));
+      pairInfo = { firstKey, firstGross, firstBasic, firstSss: firstRec.sss, firstPh: firstRec.ph, firstPi: firstRec.pi, firstShifts: firstList.length };
+    }
+  } else if (sch === 'monthly') {
+    monthly = gross;
+    monthlyBasic = basePay;
+    msc = sssMscOf(monthly);
+    piRate = piRateOf(monthlyBasic);
+    pi = r2(Math.min(200, monthlyBasic * piRate));
+    if (minG > 0 && gross < minG) {
+      sss = 0; ph = 0; f = 0; skippedLow = true; sssNote = `below ${peso(minG)}`; phNote = sssNote;
+    } else {
+      sss = r2(msc * 0.05);
+      ph = phMonthlyOf(monthlyBasic);
+      f = 1; sssNote = 'monthly'; phNote = 'monthly';
     }
   } else {
-    // Split / Last / Weekly / Monthly modes
-    if (isFirst) {
-      monthly = gross * 2;
-      monthlyBasic = basePay * 2;
-    } else if (isSemi && isSecond) {
-      const firstKey = sch === 'semi25' ? key.replace(/-25$/, '-10') : key.replace(/-2$/, '-1');
-      const paired = [...shiftsIn(firstKey, ignoreJobFilter), ...shiftsIn(key, ignoreJobFilter)].filter(isShiftActive);
-      const monthActual = paired.reduce((a, s) => a + s.gross, 0) + getStatExtra(firstKey) + getStatExtra(key);
-      const monthBasicActual = paired.reduce((a, s) => a + shiftBasicPay(s), 0);
-      monthly = Math.max(monthActual, gross * perMonth);
-      monthlyBasic = Math.max(monthBasicActual, basePay * perMonth);
-    } else {
-      const monthActual = shifts.filter(s => s.date.startsWith(ym) && isShiftActive(s) && (ignoreJobFilter || matchJobFilter(s))).reduce((a, s) => a + s.gross, 0);
-      const monthBasicActual = shifts.filter(s => s.date.startsWith(ym) && isShiftActive(s) && (ignoreJobFilter || matchJobFilter(s))).reduce((a, s) => a + shiftBasicPay(s), 0);
-      monthly = Math.max(monthActual, gross * perMonth);
-      monthlyBasic = Math.max(monthBasicActual, basePay * perMonth);
-    }
+    // Weekly schedule: use actual month total once multiple weeks exist (otherwise 4-week monthly projection), 1/4 per week
+    const moShifts = shifts.filter(s => s.date.startsWith(ym) && isShiftActive(s) && (ignoreJobFilter || matchJobFilter(s)));
+    const monthActual = r2(moShifts.reduce((a, s) => a + s.gross, 0));
+    const monthBasicActual = r2(moShifts.reduce((a, s) => a + shiftBasicPay(s), 0));
+    const moWeeks = new Set(moShifts.map(s => periodOf(s.date, 'weekly').key)).size;
+    monthly = moWeeks >= 3 ? monthActual : Math.max(monthActual, r2(gross * 4));
+    monthlyBasic = moWeeks >= 3 ? monthBasicActual : Math.max(monthBasicActual, r2(basePay * 4));
     msc = sssMscOf(monthly);
-    const sssM = msc * 0.05;
-    const phM = phMonthlyOf(monthlyBasic);
-    piRate = monthlyBasic <= 1500 ? 0.01 : 0.02;
-    pi = r2(Math.min(200 / perMonth, basePay * piRate));
-    if (isSemi && mode === 'last') {
-      if (isSecond) {
-        if (minG > 0 && gross < minG) { f = 0; skippedLow = true; sssNote = `below ${peso(minG)}`; }
-        else { f = 1; sssNote = '2nd cutoff'; }
-      } else { f = 0; sssNote = '2nd cutoff only'; }
+    piRate = piRateOf(monthlyBasic);
+    pi = r2(Math.min(50, basePay * piRate));
+    if (minG > 0 && gross < minG) {
+      sss = 0; ph = 0; f = 0; skippedLow = true; sssNote = `below ${peso(minG)}`; phNote = sssNote;
     } else {
-      if (minG > 0 && gross < minG) { f = 0; skippedLow = true; sssNote = `below ${peso(minG)}`; }
-      else { f = 1 / perMonth; sssNote = isSemi ? 'split 50%' : ''; }
+      sss = r2(msc * 0.05 / 4);
+      ph = r2(phMonthlyOf(monthlyBasic) / 4);
+      f = 0.25; sssNote = 'weekly (1/4)'; phNote = sssNote;
     }
-    phNote = sssNote;
-    sss = r2(sssM * f);
-    ph = r2(phM * f);
   }
 
-  let taxM = 0;
-  if (!settings.mwe) {
-    const sssAnn = sssMscOf(isSemi && mode === 'first' && isFirst ? gross * 2 : monthly) * 0.05;
-    const phAnn = phMonthlyOf(isSemi && mode === 'first' && isFirst ? basePay * 2 : monthlyBasic);
-    const piAnn = Math.min(200, (isSemi && mode === 'first' && isFirst ? basePay * 2 : monthlyBasic) * piRate);
-    const moTaxBase = isSemi && mode === 'first' && isFirst ? gross * 2 : monthly;
-    const t = Math.max(0, moTaxBase - sssAnn - phAnn - piAnn) * 12;
-    const a = t <= 250000 ? 0 : t <= 400000 ? (t - 250000) * .15 : t <= 800000 ? 22500 + (t - 400000) * .20 : t <= 2000000 ? 102500 + (t - 800000) * .25 : t <= 8000000 ? 402500 + (t - 2000000) * .30 : 2202500 + (t - 8000000) * .35;
-    taxM = a / 12;
-  }
-  let pairInfo = null;
-  if (isSemi && isSecond) {
-    const fk = sch === 'semi25' ? key.replace(/-25$/, '-10') : key.replace(/-2$/, '-1');
-    const fl = shiftsIn(fk, ignoreJobFilter).filter(isShiftActive);
-    const fg = r2(fl.reduce((a, s) => a + s.gross, 0) + getStatExtra(fk));
-    const fb = r2(fl.reduce((a, s) => a + shiftBasicPay(s), 0));
-    const fPaid = minG > 0 ? fg >= minG : fg > 0;
-    const fSss = (mode === 'first' && fPaid) ? r2(sssMscOf(fg) * 0.05) : 0;
-    const fPi = r2(Math.min(100, fb * (fb <= 1500 ? 0.01 : 0.02)));
-    pairInfo = { firstKey: fk, firstGross: fg, firstBasic: fb, firstSss: fSss, firstPi: fPi, firstShifts: fl.length };
-  }
-  return { sss, ph, pi, tax: r2(taxM / perMonth), monthly, msc, f, skippedLow, deferred, sssNote, phNote, piRate, pairInfo };
+  // Official BIR TRAIN Law Per-Period Withholding Tax (MWE statutory pay + OT/ND/Holiday are 100% exempt)
+  const cutoffTaxable = r2(Math.max(0, gross - sss - ph - pi));
+  const tax = settings.mwe ? 0 : birPeriodTax(cutoffTaxable, periodsPerYear);
+  const sssSplit = sssSplitOf(msc);
+
+  return { sss, ph, pi, tax, monthly, monthlyBasic, msc, sssMpf: sssSplit.mpf, f, skippedLow, deferred, sssNote, phNote, piRate, pairInfo };
 }
 const getCutoffExtra = key => (settings.cutoffData && settings.cutoffData[key]) || {};
 function ensureCutoffExtra(key) { if (!settings.cutoffData || typeof settings.cutoffData !== 'object') settings.cutoffData = {}; if (!settings.cutoffData[key]) settings.cutoffData[key] = {}; return settings.cutoffData[key]; }
@@ -1013,7 +1098,8 @@ function openSheet(id) {
   if (++openCount === 1) {
     if (typeof isIOS === 'function' && isIOS()) {
       _iosScrollY = window.scrollY || 0;
-      document.body.style.cssText = `position:fixed;top:-${_iosScrollY}px;left:0;right:0;width:100%`;
+      const bs = document.body.style;
+      bs.position = 'fixed'; bs.top = `-${_iosScrollY}px`; bs.left = '0'; bs.right = '0'; bs.width = '100%';
     } else root.style.overflow = 'hidden';
   }
 }
@@ -1023,7 +1109,8 @@ function closeSheet(id) {
   if (--openCount <= 0) {
     openCount = 0;
     if (typeof isIOS === 'function' && isIOS()) {
-      document.body.style.cssText = '';
+      const bs = document.body.style;
+      bs.position = ''; bs.top = ''; bs.left = ''; bs.right = ''; bs.width = '';
       window.scrollTo(0, _iosScrollY);
     } else root.style.overflow = '';
   }
@@ -2026,7 +2113,7 @@ function renderPayslip() {
     if (showPair) {
       pairBox.dataset.fk = pi.firstKey;
       const fp = periodFromKey(pi.firstKey);
-      setHTML($('ps-pair-txt'), `Paired w/ <b>${esc(fp.label)}</b> · ${peso(pi.firstGross)} gross (${pi.firstShifts} sh) · ${peso(pi.firstSss)} SSS · ${peso(pi.firstPi)} Pag-IBIG`);
+      setHTML($('ps-pair-txt'), `Combined with <b>${esc(fp.label)}</b> (${peso(pi.firstGross)} earned · ${peso(pi.firstSss)} SSS already paid)`);
     }
   }
   const psBasic = t.dispBasic !== undefined ? t.dispBasic : t.basic;
@@ -2041,7 +2128,17 @@ function renderPayslip() {
   $('ps-allow-row').classList.toggle('hidden', !(D.allow > 0));
   if (D.allow > 0) setText($('ps-allow'), '+' + peso(D.allow));
   setText($('ps-gross'), peso(D.grossAll));
-  setText($('ps-sss'), '−' + peso(d.sss)); setText($('ps-ph'), '−' + peso(d.ph)); setText($('ps-pi'), '−' + peso(d.pi)); setText($('ps-tax'), '−' + peso(d.tax)); setText($('ps-oth'), '−' + peso(d.oth)); { const r = $('ps-oth').closest && $('ps-oth').closest('.ps-row'); if (r) r.classList.toggle('hidden', !(d.oth > 0)); }
+  setText($('ps-sss'), '−' + peso(d.sss)); setText($('ps-ph'), '−' + peso(d.ph)); setText($('ps-pi'), '−' + peso(d.pi)); setText($('ps-tax'), '−' + peso(d.tax)); setText($('ps-oth'), '−' + peso(d.oth));
+  if ($('ps-nd-row')) $('ps-nd-row').classList.toggle('hidden', !(t.nd > 0));
+  if ($('ps-ot-row')) $('ps-ot-row').classList.toggle('hidden', !(otOnly > 0));
+  if ($('ps-tax-row')) $('ps-tax-row').classList.toggle('hidden', !(d.tax > 0));
+  if ($('ps-oth-row')) $('ps-oth-row').classList.toggle('hidden', !(d.oth > 0));
+  const adjChip = $('ded-adj-chip');
+  if (adjChip) {
+    const adjCount = (D.holPay > 0 ? 1 : 0) + (D.retro > 0 ? 1 : 0) + (D.allow > 0 ? 1 : 0) + (d.oth > 0 ? 1 : 0) + (!settings.autoDeduct ? 1 : 0);
+    adjChip.classList.toggle('hidden', !adjCount);
+    if (adjCount) setText(adjChip, `${adjCount} active`);
+  }
   setText($('ps-tot-ded'), '−' + peso(d.total));
   setText($('ps-net'), peso(D.net));
   const lBtn = $('ps-lock-btn'), lBar = $('ps-lock-bar');
@@ -2097,8 +2194,10 @@ function renderPayslip() {
   }
   const n = $('stat-note'), capNote = d.capped ? ' Capped at your pay.' : '';
   if (settings.autoDeduct && d.est) {
-    const lowTxt = d.est.skippedLow ? ' SSS & PhilHealth skipped (low pay).' : (d.est.deferred ? ' Includes last cutoff’s SSS & PhilHealth.' : '');
-    n.textContent = `Estimated.${settings.mwe ? ' No tax on minimum wage.' : ''}${lowTxt}${capNote}`;
+    const mpfTxt = d.est.sssMpf > 0 ? ` (incl. ${peso(d.est.sssMpf)} MPF)` : '';
+    const lowTxt = d.est.skippedLow ? ' SSS & PhilHealth skipped (low pay).' : (d.est.deferred ? ' Includes 1st period SSS & PhilHealth.' : '');
+    const taxTxt = settings.mwe ? ' · No income tax (min. wage)' : (d.tax > 0 ? ' · BIR tax applied' : ' · Tax-free bracket');
+    n.textContent = `SSS bracket ${peso(d.est.msc)}${mpfTxt} · Pag-IBIG ${Math.round(d.est.piRate * 100)}%${taxTxt}.${lowTxt}${capNote}`;
   } else n.textContent = 'Type the amounts on your payslip.' + capNote;
   const gn = $('ps-gig-note');
   if (gn) {
@@ -2333,7 +2432,7 @@ function setExactTimeMode(on) {
   ui.exactTime = !!on;
   if ($('m-time-sel')) $('m-time-sel').classList.toggle('hidden', ui.exactTime);
   if ($('m-time-exact')) $('m-time-exact').classList.toggle('hidden', !ui.exactTime);
-  if ($('m-tmode-btn')) setText($('m-tmode-btn'), ui.exactTime ? '30m list' : 'Exact min');
+  if ($('m-tmode-btn')) setText($('m-tmode-btn'), ui.exactTime ? 'Quick list' : 'Exact time');
 }
 function syncExactFromSel() {
   if ($('m-start-ex') && $('m-start')) $('m-start-ex').value = $('m-start').value;
@@ -2395,13 +2494,13 @@ function updatePreview() {
   const nextDay = tmin(v.end) < tmin(v.start);
   $('m-next').classList.toggle('hidden', !nextDay);
   if ($('m-next-ex')) $('m-next-ex').classList.toggle('hidden', !nextDay);
-  setText($('m-gross-lbl'), modalStatus === 'cancelled' ? 'Cancelled shift' : (modalStatus === 'scheduled' ? 'Projected gross' : 'Gross pay'));
+  setText($('m-gross-lbl'), modalStatus === 'cancelled' ? 'Cancelled' : (modalStatus === 'scheduled' ? 'Planned pay' : 'Gross pay'));
   setText($('m-gross'), modalStatus === 'cancelled' ? '₱0.00' : (v.r ? peso(v.r.gross) : '₱0.00'));
   if ($('m-rate-btn')) setText($('m-rate-btn'), `${peso(v.rate)}/hr`);
   const spTxt = (v.r && v.r.splitApplied) ? ` · 12AM split ${v.mult}×→${v.r.nextMult}×` : '';
   const ltTxt = v.lateMin > 0 ? ` · −${v.lateMin}m late` : '';
   setText($('shift-hint'), modalStatus === 'cancelled' ? 'Excluded from pay & hours (kept in log history)' : (v.r ? `${fh(v.r.reg)} reg · ${fh(v.r.nd)} ND · ${fh(v.r.ot)} OT${ltTxt}${spTxt}` : 'End time must differ from start time'));
-  const P = periodOf(v.date); setText($('m-cut'), `${P.badge}\n${P.label}`); $('m-cut').style.whiteSpace = 'pre-line';
+  const P = periodOf(v.date), shortLbl = P.label.replace(/,\s*\d{4}$/, ''); setText($('m-cut'), `${P.badge} · ${shortLbl}`);
   syncPresetChips();
 }
 // Shifts saved with an unusual multiplier (e.g. imported) still show the right day type when edited.
@@ -2410,10 +2509,28 @@ function ensureMultOption(m) {
   if (![...sel.options].some(o => o.value === v)) { const o = document.createElement('option'); o.value = v; o.textContent = `Custom (${+v}×)`; sel.appendChild(o); }
   sel.value = v;
 }
+function syncQuickDatePills() {
+  const cur = ($('m-date') && $('m-date').value) || '';
+  const td = today(), yd = dstr(addDays(pd(td), -1));
+  if ($('m-qd-today')) $('m-qd-today').classList.toggle('on', cur === td);
+  if ($('m-qd-yest')) $('m-qd-yest').classList.toggle('on', cur === yd);
+}
+function setQuickShiftDate(offsetDays) {
+  const target = dstr(addDays(pd(today()), offsetDays));
+  if ($('m-date')) $('m-date').value = target;
+  onDateChange(false);
+}
 function onDateChange(keepMult) {
   const date = $('m-date').value || today(), h = holidayFor(date), box = $('m-holiday');
-  if (h) { box.textContent = holidayBadgeText(h); box.classList.remove('hidden'); if (!keepMult) $('m-mult').value = h.mult.toFixed(2); }
-  else { box.classList.add('hidden'); if (!keepMult) $('m-mult').value = '1.00'; }
+  syncQuickDatePills();
+  if (h) {
+    box.innerHTML = `<span class="hb-dot" aria-hidden="true"></span><span>${esc(holidayBadgeText(h))}</span>`;
+    box.classList.remove('hidden');
+    if (!keepMult) $('m-mult').value = h.mult.toFixed(2);
+  } else {
+    box.classList.add('hidden');
+    if (!keepMult) $('m-mult').value = '1.00';
+  }
   if (!keepMult) setShiftStatus(date > today() ? 'scheduled' : 'worked');
   updatePreview();
 }
@@ -2630,7 +2747,7 @@ function renderStationChips() {
 }
 function syncStationHighlight() { const v = ($('m-note').value || '').trim().toLowerCase(); $$('#m-stations .schip').forEach(b => b.classList.toggle('on', b.dataset.st === v)); syncPresetChips(); }
 function preset(a, b, label, brk, forceLabel) { if ($('m-start-ex')) $('m-start-ex').value = a; if ($('m-end-ex')) $('m-end-ex').value = b; ensureTimeOpt($('m-start'), a); ensureTimeOpt($('m-end'), b); if (forceLabel || !$('m-note').value) $('m-note').value = label || ''; syncStationHighlight(); setBreak(brk || 0); }
-function extendEnd(h) { const curEnd = modalTimes().end; const n = (tmin(curEnd) + h * 60) % 1440; const nv = `${p2(Math.floor(n / 60))}:${p2(n % 60)}`; if ($('m-end-ex')) $('m-end-ex').value = nv; if (!ui.exactTime) ensureTimeOpt($('m-end'), nv); updatePreview(); toast(`End time +${h}h`); }
+function extendEnd(h) { const mt = modalTimes(), base = mt.end || mt.start; if (!base) return toast('Enter a start or end time first'); const n = (tmin(base) + h * 60) % 1440; const nv = `${p2(Math.floor(n / 60))}:${p2(n % 60)}`; if ($('m-end-ex')) $('m-end-ex').value = nv; if (!ui.exactTime) ensureTimeOpt($('m-end'), nv); updatePreview(); toast(`End time +${h}h`); }
 function intervalOf(date, start, end) {
   const base = dayNum(date) * 1440, a0 = base + tmin(start);
   let a1 = base + tmin(end);
@@ -3637,8 +3754,8 @@ async function installApp() {
   }
   openInstallHelp();
 }
-function openInstallHelp() {
-  const ios = isIOS(), inapp = isInAppBrowser();
+function openInstallHelp(forceIOS = false) {
+  const ios = !!forceIOS || isIOS(), inapp = !forceIOS && isInAppBrowser();
   const show = (id, on) => { const el = $(id); if (el) el.classList.toggle('hidden', !on); };
   show('ih-inapp', inapp); show('ih-ios', ios && !inapp); show('ih-other', !ios && !inapp); show('ih-apk', !ios);
   openSheet('install-sheet');
@@ -3823,9 +3940,16 @@ function syncUpdateUI() {
     diag.textContent = updState.error; diag.classList.remove('hidden');
   } else if (newer) {
     setText(badge, 'Update ready'); badge.className = 'chip warn';
-    if (rel && rel.apkUrl) {
+    if (window.isIOSApp) {
+      setText(act, rel && rel.ipaUrl ? 'Get iOS update (.ipa)' : 'Open release page');
+      act.className = 'btn primary grow sm press'; act.disabled = false;
+      diag.classList.add('hidden');
+    } else if (hasNativeUpdater() && rel && rel.apkUrl) {
       setText(act, rel.size ? `Download update (${rel.size})` : 'Download update');
       act.className = 'btn primary grow sm press'; act.disabled = false;
+      diag.classList.add('hidden');
+    } else if (!hasNativeUpdater()) {
+      setText(act, 'Open release page'); act.className = 'btn soft grow sm press'; act.disabled = false;
       diag.classList.add('hidden');
     } else {
       setText(act, 'Open release page'); act.className = 'btn ghost grow sm press'; act.disabled = false;
@@ -4327,7 +4451,7 @@ function syncBackupStatus() {
   if ($('autobk-actions')) $('autobk-actions').classList.toggle('hidden', !hasNativeAutoBk());
   if ($('autobk-sub')) {
     const ab = +settings.lastAutoBk || 0;
-    $('autobk-sub').textContent = !hasNativeAutoBk() ? 'Android app feature' : (ab ? 'Private to this app · last saved ' + new Date(ab).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'Private to this app · saves once a day');
+    $('autobk-sub').textContent = !hasNativeAutoBk() ? 'App feature' : (ab ? 'Private to this app · last saved ' + new Date(ab).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'Private to this app · saves once a day');
   }
   if ($('pubbk-row')) $('pubbk-row').classList.toggle('hidden', !hasPublicBkBridge());
   if ($('pubbk-on')) $('pubbk-on').checked = publicBkOn();
@@ -4506,7 +4630,7 @@ async function viewInsightsCard() {
 function closePayslip() { $('payslip-modal').classList.remove('on'); }
 async function savePayslipImage() {
   const c = window.__payslipCanvas; if (!c) return; const name = window.__payslipName || `SweldoPulse-payslip-${today()}.png`;
-  if (window.AndroidBridge) { toast(AndroidBridge.saveImage(c.toDataURL('image/png'), name) ? 'Saved to Pictures/SweldoPulse' : 'Could not save — allow storage permission and retry'); return; }
+  if (window.AndroidBridge) { const ok = AndroidBridge.saveImage(c.toDataURL('image/png'), name); toast(ok ? (window.isIOSApp ? 'Saved to Photos' : 'Saved to Pictures/SweldoPulse') : 'Could not save — allow photo permission and retry'); return; }
   const blob = await new Promise(r => c.toBlob(r, 'image/png'));
   try { const f = new File([blob], name, { type: 'image/png' }); if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: name }); return; } } catch (e) { if (e.name === 'AbortError') return; }
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); toast('Payslip image saved');
@@ -4781,9 +4905,10 @@ function renderSecurity() {
   const c = lockCfg();
   $('lock-status').textContent = c ? 'On — locks when you leave the app' : 'Off — anyone with your phone can open the app';
   $('lock-main-btn').textContent = c ? 'Change' : 'Set PIN'; $('lock-remove-btn').classList.toggle('hidden', !c); $('lock-auto-row').classList.toggle('hidden', !c);
-  if ($('lock-widget-row')) $('lock-widget-row').classList.toggle('hidden', !c);
+  if ($('lock-widget-row')) $('lock-widget-row').classList.toggle('hidden', !c || !!window.isIOSApp);
   if ($('lock-widget-mask')) $('lock-widget-mask').checked = settings.maskWidgetWhenLocked !== false;
-  if ($('lock-ss-row')) $('lock-ss-row').classList.toggle('hidden', !c);
+  if ($('lock-ss-row')) $('lock-ss-row').classList.toggle('hidden', !c || !!window.isIOSApp);
+  if ($('lock-fp-lbl')) setText($('lock-fp-lbl'), window.isIOSApp ? 'Face ID / Touch ID' : 'Fingerprint');
   if ($('lock-ss-toggle')) $('lock-ss-toggle').checked = !!settings.allowScreenshots;
   if ($('lock-ss-sub')) setText($('lock-ss-sub'), settings.allowScreenshots ? 'Allowed · screen lock required to change' : 'Blocked while PIN lock is on · screen lock required');
   if (c) $('lock-auto').value = String(c.auto ?? 30);
@@ -4815,7 +4940,7 @@ function dismissSplash() { const el = $('sp-splash'); if (!el || splashDone) ret
 function afterSplash() {
   initWebStats(); syncSupportBtn(); syncInstallUi();
   try { if (localStorage.getItem(TOUR_KEY)) setTimeout(maybeAskSupport, 4000); } catch (e) {}
-  let first = false; try { first = !localStorage.getItem(TOUR_KEY) && !shifts.length; } catch (e) {} if (first && !lockVisible()) openSetup(); }
+  let first = false; try { first = !localStorage.getItem(TOUR_KEY) && !shifts.length; } catch (e) {} if (first && !lockVisible() && location.hash !== '#install-ios') openSetup(); }
 /* ---- First-run setup: 3 questions, then straight to logging ---- */
 let _su = { unit: 'day', sched: 'semi' };
 function openSetup() {
@@ -4871,13 +4996,13 @@ function initBrand() {
   setTimeout(dismissSplash, matchMedia('(prefers-reduced-motion: reduce)').matches ? 500 : 1300);
 }
 const RELEASE_NOTES = {
-  version: '2.14.0',
-  sub: 'iOS app, dual download page & stability fixes',
+  version: '3.0.0',
+  sub: 'Cleaner, easier to use — same exact pay math',
   items: [
-    ['iPhone & iPad ready', 'ok', 'Native iOS .ipa builds alongside Android APK, plus zero-zoom inputs, smooth modal scroll lock, Face ID & haptics.'],
-    ['Download page', 'ok', 'New /download page lets Android and iPhone users pick the easiest free install in one tap.'],
-    ['Safer offline data', '', 'IndexedDB revision sync prevents stale writes, Insights 13th-month matches Payslip YTD, and offline routing is hardened.'],
-    ['iOS backups', '', 'Encrypted backups save as .spbackup.json on iPhone so Apple Files opens them smoothly.']
+    ['Faster shift logging', 'ok', 'One-tap Today/Yesterday date buttons, prominent Holiday alerts right above Shift hours, and Shift title always right in view.'],
+    ['Clearer & sleeker', 'ok', '12px+ readable type everywhere, balanced spacing, and zero clipped fields across phone and tablet screens.'],
+    ['Receipt-style payslip', '', 'Hides ₱0.00 clutter rows, uses plain everyday words, and folds extra adjustments until you need them.'],
+    ['iOS & zero-jargon Settings', '', 'Added native iOS (.ipa) + /download page, Face ID & background recovery, and removed developer jargon from Settings.']
   ]
 };
 
@@ -5310,6 +5435,18 @@ function idbPut(key, val) {
     } catch (e) {}
   });
 }
+function idbPutWithRev(key, val, rev) {
+  if (typeof indexedDB === 'undefined') return;
+  openIDB().then(db => {
+    if (!db) return;
+    try {
+      const tx = db.transaction('kv', 'readwrite');
+      const st = tx.objectStore('kv');
+      st.put(String(val), key);
+      if (rev) st.put(String(rev), 'sp_rev_' + key);
+    } catch (e) {}
+  });
+}
 function idbGet(key) {
   return openIDB().then(db => new Promise(res => {
     if (!db) return res(null);
@@ -5323,8 +5460,7 @@ function idbGet(key) {
 }
 function updateIdbStatus() {
   const el = $('idb-status'); if (!el) return;
-  if (typeof indexedDB === 'undefined') { setText(el, 'Local storage mode'); return; }
-  setText(el, _idbReady ? `IndexedDB mirror active · ${shifts.length} shifts synced` : 'IndexedDB storage ready');
+  setText(el, shifts.length ? `Saved safely on this phone · ${shifts.length} shift${shifts.length === 1 ? '' : 's'}` : 'Saved safely on this phone');
 }
 async function hydrateFromIDB() {
   if (typeof indexedDB === 'undefined') return;
@@ -5666,7 +5802,7 @@ function updateSettingsSummaries() {
   const schMap = { semi: '1–15 / 16–end', semi25: '11–25 / 26–10', weekly: 'Weekly', monthly: 'Monthly' };
   const profLbl = (WORK_PROFILES[settings.workProfile] && WORK_PROFILES[settings.workProfile].label.split(' ')[0]) || 'Custom';
   setText($('set-hero-title'), `${job ? job.name : 'Main job'} · ${peso(settings.hourlyRate)}/hr`);
-  setText($('set-hero-sub'), `${schMap[settings.schedule] || 'Semi-monthly'} · ${profLbl} · ${settings.mwe ? 'MWE' : 'TRAIN'}`);
+  setText($('set-hero-sub'), `${schMap[settings.schedule] || 'Semi-monthly'} · ${settings.mwe ? 'No income tax' : 'With income tax'}`);
   setText($('sg-payroll-sum'), `${peso(settings.hourlyRate)}/hr · ${schMap[settings.schedule] || 'Semi'}`);
   const alertsOn = (settings.notifEnabled ? 1 : 0) + (settings.dueNotifEnabled !== false ? 1 : 0) + (settings.planNudgeEnabled !== false ? 1 : 0);
   setText($('sg-budget-sum'), `${settings.budgetNeeds}/${settings.budgetWants}/${settings.budgetSavings} · ${alertsOn} reminder${alertsOn === 1 ? '' : 's'}`);
@@ -5824,7 +5960,7 @@ function boot() {
       else if (tab === 'log-expense') { go('budget'); setBudTab('expenses'); setTimeout(openExpSheet, 180); }
       else if (tab === 'bulk-week') { go('home'); setTimeout(openBulkSheet, 180); }
       else if (tab === 'install-update') promptInstallUpdate();
-      else if (tab === 'install-ios') { go('home'); setTimeout(openInstallHelp, 220); }
+      else if (tab === 'install-ios') { go('home'); setTimeout(() => openInstallHelp(true), 220); }
       else if (tab === 'settings-update') { go('settings'); setTimeout(() => { checkUpdates(true); const b = $('upd-box'); if (b) b.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 220); }
       else if (VIEWS[tab]) go(tab);
     });

@@ -62,9 +62,18 @@ final class ViewController: UIViewController, WKScriptMessageHandler, WKNavigati
                 self.webView.load(URLRequest(url: url))
             }
         }
+        NotificationCenter.default.addObserver(self, selector: #selector(onForeground), name: UIApplication.willEnterForegroundNotification, object: nil)
+    }
+
+    @objc private func onForeground() {
+        refreshNotifStatus()
+        if let srv = server, !srv.isRunning {
+            srv.start(preferredPort: srv.port) { _ in }
+        }
     }
 
     deinit {
+        NotificationCenter.default.removeObserver(self)
         server?.stop()
         pathMonitor.cancel()
         webView?.configuration.userContentController.removeScriptMessageHandler(forName: "ios")
@@ -91,6 +100,13 @@ final class ViewController: UIViewController, WKScriptMessageHandler, WKNavigati
         if url.host == "127.0.0.1" || url.host == "localhost" || url.scheme == "about" { decisionHandler(.allow); return }
         if let s = url.scheme?.lowercased(), (s == "https" || s == "http") { UIApplication.shared.open(url) }
         decisionHandler(.cancel)
+    }
+
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        if let url = navigationAction.request.url, let s = url.scheme?.lowercased(), (s == "https" || s == "http") {
+            UIApplication.shared.open(url)
+        }
+        return nil
     }
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
