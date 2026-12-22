@@ -70,7 +70,7 @@ PYEOF
 
 "$ZIPALIGN" -f -p 4 "$B/unsigned.ap_" "$B/aligned.apk"
 
-if [ ! -s "$KS" ] && [ -n "${CI:-}" ]; then
+if [ ! -s "$KS" ] && [ "${CI:-}" = "true" ]; then
   echo "ERROR: signing key missing in CI. A fresh key would NOT install over your existing app." >&2
   exit 1
 fi
