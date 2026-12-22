@@ -617,6 +617,8 @@ test('Accessibility (WCAG 2.2 AA): readable colors, labelled controls, no nested
   }
   // No request for the optional QR on startup (clean console); checked when Settings opens.
   assert.ok(!/initWebStats\(\);[^\n]*probeSupportQr\(\)/.test(appCode) && /if \(v === 'settings'\) probeSupportQr\(\)/.test(appCode));
+  assert.ok(css.includes('@media (prefers-reduced-motion:reduce)'), 'reduced-motion preference is respected across all screens');
+  assert.ok(css.includes('@media (pointer:coarse)'), 'coarse-pointer controls receive larger touch targets');
 });
 
 test('Quick tour: short, plain steps that end on Settings', () => {
