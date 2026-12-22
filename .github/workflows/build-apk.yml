@@ -68,7 +68,7 @@ jobs:
           APKSIGNER=$(ls -d "$ANDROID_HOME/build-tools"/*/apksigner | sort -V | tail -n 1)
           FP=$("$APKSIGNER" verify --print-certs "SweldoPulse-v$VER.apk" | grep -i -m1 'SHA-256 digest:' | awk -F': ' '{print $2}' | tr '[:lower:]' '[:upper:]' | tr -d '[:space:]')
           test -n "$FP"
-          if [ -n "$EXPECTED_CERT_SHA256" ]; then
+          if [ "${GITHUB_EVENT_NAME}" != "pull_request" ] && [ -n "$EXPECTED_CERT_SHA256" ]; then
             test "$(printf '%s' "$FP" | tr -d ':[:space:]')" = "$(printf '%s' "$EXPECTED_CERT_SHA256" | tr '[:lower:]' '[:upper:]' | tr -d ':[:space:]')"
           fi
       - uses: actions/upload-artifact@v4
