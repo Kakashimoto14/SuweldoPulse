@@ -172,16 +172,16 @@ final class ViewController: UIViewController, WKScriptMessageHandler, WKNavigati
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: c, trigger: UNTimeIntervalNotificationTrigger(timeInterval: 1, repeats: false)))
     }
 
-    private func scheduleDaily(enabled: Bool, hour: Int, min: Int) {
+    private func scheduleDaily(enabled: Bool, hour: Int, minute: Int) {
         let ctr = UNUserNotificationCenter.current()
         ctr.removePendingNotificationRequests(withIdentifiers: ["sp_daily_shift"])
         guard enabled else { return }
-        var dc = DateComponents(); dc.hour = max(0, min(23, hour)); dc.minute = max(0, min(59, min))
+        var dc = DateComponents(); dc.hour = max(0, min(23, hour)); dc.minute = max(0, Swift.min(59, minute))
         let c = UNMutableNotificationContent(); c.title = "SweldoPulse — log your shift"; c.body = "Finished your duty? Tap to log your hours."; c.sound = .default; c.userInfo = ["tab": "log-shift"]
         ctr.add(UNNotificationRequest(identifier: "sp_daily_shift", content: c, trigger: UNCalendarNotificationTrigger(dateMatching: dc, repeats: true)))
     }
 
-    private func scheduleDues(enabled: Bool, hour: Int, min: Int, json: String) {
+    private func scheduleDues(enabled: Bool, hour: Int, minute: Int, json: String) {
         let ctr = UNUserNotificationCenter.current()
         ctr.getPendingNotificationRequests { reqs in
             let ids = reqs.map(\.identifier).filter { $0.hasPrefix("sp_due_") }
