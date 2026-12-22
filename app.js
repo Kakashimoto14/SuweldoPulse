@@ -67,16 +67,16 @@ const ACCENTS = {
 const PH_WAGE_PRESETS = {
   ncr_nonagri: { rate: 94.375, daily: 755, chip: 'NCR-28' },
   ncr_retail: { rate: 89.75, daily: 718, chip: 'NCR-28' },
-  '80.63': { rate: 80.63, daily: 645, chip: 'Region IV-A' },
+  '80.63': { rate: 80.625, daily: 645, chip: 'Region IV-A' },
   '73.75': { rate: 73.75, daily: 590, chip: 'Region IV-A' },
   '68.75': { rate: 68.75, daily: 550, chip: 'Region IV-A' },
   r3_nonagri: { rate: 75.00, daily: 600, chip: 'Region III' },
   r6_nonagri: { rate: 73.75, daily: 590, chip: 'Region VI' },
   r7_classa: { rate: 72.75, daily: 582, chip: 'Region VII' },
-  r1_nonagri: { rate: 68.13, daily: 545, chip: 'Region I' },
+  r1_nonagri: { rate: 68.125, daily: 545, chip: 'Region I' },
   r11_nonagri: { rate: 67.50, daily: 540, chip: 'Region XI' },
   r2_nonagri: { rate: 66.25, daily: 530, chip: 'Region II' },
-  r12_2027: { rate: 62.63, daily: 501, chip: 'Region XII' },
+  r12_2027: { rate: 62.625, daily: 501, chip: 'Region XII' },
   r5_nonagri: { rate: 60.00, daily: 480, chip: 'Region V' }
 };
 const WORK_PROFILES = {
