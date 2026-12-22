@@ -764,3 +764,24 @@ a[aria-disabled="true"]:focus-visible{outline:2px solid var(--accent);outline-of
   .icon-btn{width:42px;height:42px}
   .seg button{min-height:38px}
 }
+
+/* ---------- Cross-screen interaction QA: keyboard, switch control & motion preferences ---------- */
+@media (pointer:coarse){
+  .link,.fchip,.set-tabs .fchip,.job-bar .fchip{min-height:40px}
+  .seg button{min-height:40px}
+  .setting{min-height:48px}
+}
+@media (hover:hover) and (pointer:fine){
+  .card{transition:border-color .16s ease,box-shadow .16s ease}
+  .card:focus-within{border-color:var(--accent-soft-border)}
+  .btn:not(:disabled):hover{filter:brightness(.985)}
+  .icon-btn:hover{border-color:var(--accent-soft-border);color:var(--accent-text)}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{
+    scroll-behavior:auto!important;
+    animation-duration:.01ms!important;
+    animation-iteration-count:1!important;
+    transition-duration:.01ms!important;
+  }
+}
