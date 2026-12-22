@@ -65,7 +65,7 @@ const ACCENTS = {
 /* ================= 2026 DOLE PH Wage Presets & Work Situation Profiles ================= */
 // NWPC current NCR-28 rates (effective 26 Sep 2026). NCR-27's Jan 2027 tranche remains under litigation and is not a payable rate.
 const PH_WAGE_PRESETS = {
-  ncr_nonagri: { rate: 94.38, daily: 755, chip: 'NCR-28' },
+  ncr_nonagri: { rate: 94.375, daily: 755, chip: 'NCR-28' },
   ncr_retail: { rate: 89.75, daily: 718, chip: 'NCR-28' },
   '80.63': { rate: 80.63, daily: 645, chip: 'Region IV-A' },
   '73.75': { rate: 73.75, daily: 590, chip: 'Region IV-A' },
