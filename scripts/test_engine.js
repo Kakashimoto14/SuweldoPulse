@@ -209,6 +209,7 @@ test('holidayFor: 2027 & 2029 Good Friday & Pre-Holiday 1.3x toggle', () => {
 // 9. PH 2026-2027 NWPC/DOLE Wage Presets
 test('PH_WAGE_PRESETS: current NCR-28, CALABARZON WO IVA-23, Ilocos, Bicol, SOCCSKSARGEN present', () => {
   assert.strictEqual(api.PH_WAGE_PRESETS.ncr_nonagri.daily, 755);
+  assert.strictEqual(api.PH_WAGE_PRESETS.ncr_nonagri.rate, 94.375, '₱755 / 8 hours keeps exact hourly precision');
   assert.strictEqual(api.PH_WAGE_PRESETS.ncr_retail.daily, 718);
   assert.strictEqual(api.PH_WAGE_PRESETS.ncr_2027_nonagri, undefined);
   assert.strictEqual(api.PH_WAGE_PRESETS['80.63'].daily, 645);
