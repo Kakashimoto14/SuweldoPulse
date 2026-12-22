@@ -105,7 +105,7 @@ const api = vm.runInContext(`({
   setShifts: arr => { shifts = arr; dv++; _idx = null; _pdc.clear(); },
   setSettings: patch => { Object.assign(settings, patch); dv++; _pm.clear(); _pdc.clear(); },
   setJobFilter, lockCutoffSnapshot,
-  calcPay, totals, ndOverlapMin, holidayFor, nextDayMultFor, periodOf, periodData,
+  calcPay, calcFinalPayEstimate, totals, ndOverlapMin, holidayFor, nextDayMultFor, periodOf, periodData,
   shiftsIn, estimateStatutory, computeSmart13th, parseScheduleText, resolveTimeRange, semver, sanitizeRestoredSettings,
   recalcDay, getShifts: () => shifts, periodFromKey, normalizeCompactTimes, easterSunday, holyWeekFor, ndOptionValue,
   unworkedRegularHolidays, suggestedHolidayPay, normalizeExpenses, readStoredJSON, dayTypeName, baseHolidayFor
@@ -280,6 +280,18 @@ test('computeSmart13th: Payslip YTD baseline auto-adds shifts after As-Of date &
   assert.strictEqual(s.afterBasic, 737.50); // Nov 10 excluded (<= asOf), Nov 30 excluded (holiday 2.0x in Crew mode!)
   assert.strictEqual(s.combinedBasic, 36169.14);
   assert.strictEqual(s.earnedCombined, 3014.10); // 36169.14 / 12 = 3014.095 -> 3014.10
+});
+
+// Final pay estimator keeps payable components separate and clamps invalid/negative inputs.
+test('Final pay estimate: sums unpaid wages, 13th-month, convertible leave and other pay, then deductions', () => {
+  const r = api.calcFinalPayEstimate({ unpaidWages: 1250.25, thirteenth: 875.50, leaveCash: 600, otherPay: 125, deductions: 300.75 });
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(r)), { earnings: 2850.75, deductions: 300.75, net: 2550.00 });
+  const safe = api.calcFinalPayEstimate({ unpaidWages: -10, thirteenth: 'bad', leaveCash: 100.005, deductions: -5 });
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(safe)), { earnings: 100.01, deductions: 0, net: 100.01 });
+  const over = api.calcFinalPayEstimate({ unpaidWages: 50, deductions: 75 });
+  assert.strictEqual(over.net, -25);
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  ['fp-wages', 'fp-13th', 'fp-leave', 'fp-other', 'fp-ded', 'fp-net'].forEach(id => assert.ok(html.includes('id="' + id + '"'), id));
 });
 
 // 14. semi25 (11-25 / 26-10) statutory month aggregation includes prior-month days 26-31
