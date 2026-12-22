@@ -660,5 +660,67 @@ test('v3.0.0 UI/UX Overhaul: holiday visibility, quick dates, 44px targets, 12px
   assert.ok(vc.includes('createWebViewWith') && vc.includes('willEnterForegroundNotification'), 'iOS target=_blank & foreground LocalServer recovery');
 });
 
+
+test('PH Statutory Protocol (2026–2027): 2nd-cutoff actuals, smart 1st-cutoff memory, Pag-IBIG true-up, SSS MPF & BIR TRAIN', () => {
+  api.setJobFilter('all');
+  // 1. Aaron Dec 16-31 real case in 'last' (2nd cutoff only) mode: Dec 1-15 (2104.95) + Dec 16-31 (3569.50) = 5674.45 -> MSC 5500 -> SSS 275 (NOT 350!)
+  api.setSettings({ schedule: 'semi', deductMode: 'last', autoDeduct: true, mwe: true, statMinGross: 2000, holidayExclBasic: true, cutoffData: {} });
+  api.setShifts([
+    { id: 501, date: '2026-12-07', startTime: '12:00', endTime: '18:00', hourlyRate: 73.75, multiplier: 1.0, reg: 28.54, ot: 0, nd: 0, ndPay: 0, gross: 2104.95, status: 'worked', jobId: 'job_main' },
+    { id: 502, date: '2026-12-20', startTime: '12:00', endTime: '18:00', hourlyRate: 73.75, multiplier: 1.0, reg: 18.00, ot: 0, nd: 2, ndPay: 14.75, gross: 1342.25, status: 'worked', jobId: 'job_main' },
+    { id: 503, date: '2026-12-25', startTime: '12:00', endTime: '18:00', hourlyRate: 73.75, multiplier: 2.0, reg: 15.10, ot: 0, nd: 0, ndPay: 0, gross: 2227.25, status: 'worked', jobId: 'job_main' }
+  ]);
+  const dec2 = api.periodData('2026-12-2');
+  assert.strictEqual(dec2.grossAll, 3569.50);
+  assert.strictEqual(dec2.d.sss, 275.00);
+  assert.strictEqual(dec2.d.ph, 250.00);
+  assert.strictEqual(dec2.d.pi, 26.55);
+  assert.strictEqual(dec2.net, 3017.95);
+
+  // 2. Pag-IBIG 1%->2% true-up works in 'last' mode too (1st basic 1000 @ 1% = 10, 2nd basic 2000 -> total 3000 @ 2% = 60 -> diff 50!)
+  api.setShifts([
+    { id: 511, date: '2026-12-05', startTime: '12:00', endTime: '18:00', hourlyRate: 100, multiplier: 1.0, reg: 10, ot: 0, nd: 0, ndPay: 0, gross: 1000, status: 'worked', jobId: 'job_main' },
+    { id: 512, date: '2026-12-20', startTime: '12:00', endTime: '18:00', hourlyRate: 100, multiplier: 1.0, reg: 20, ot: 0, nd: 0, ndPay: 0, gross: 2000, status: 'worked', jobId: 'job_main' }
+  ]);
+  assert.strictEqual(api.periodData('2026-12-2').d.pi, 50.00);
+
+  // 3. Two low cutoffs (<2000 each) whose monthly total >= 2000 still collect statutory on 2nd cutoff (no silent 0-SSS month)
+  api.setSettings({ schedule: 'semi', deductMode: 'first', autoDeduct: true, mwe: true, statMinGross: 2000, holidayExclBasic: true, cutoffData: {} });
+  api.setShifts([
+    { id: 521, date: '2026-12-05', startTime: '12:00', endTime: '18:00', hourlyRate: 100, multiplier: 1.0, reg: 18, ot: 0, nd: 0, ndPay: 0, gross: 1800, status: 'worked', jobId: 'job_main' },
+    { id: 522, date: '2026-12-20', startTime: '12:00', endTime: '18:00', hourlyRate: 100, multiplier: 1.0, reg: 19, ot: 0, nd: 0, ndPay: 0, gross: 1900, status: 'worked', jobId: 'job_main' }
+  ]);
+  assert.strictEqual(api.periodData('2026-12-1').d.sss, 0.00);
+  assert.strictEqual(api.periodData('2026-12-2').d.sss, 250.00);
+  assert.strictEqual(api.periodData('2026-12-2').d.ph, 250.00);
+
+  // 4. Smart 1st-cutoff snapshot memory: if 1st cutoff was locked with SSS=0 (employer skipped), 2nd cutoff catches full month SSS!
+  api.setSettings({
+    schedule: 'semi', deductMode: 'first', autoDeduct: true, mwe: true, statMinGross: 2000, holidayExclBasic: true,
+    cutoffData: { '2026-12-1': { snapshot: { lockedAt: 1, auto: false, t: { gross: 2500, basic: 2500, regBasic: 2500, dispBasic: 2500, nd: 0, otp: 0, otPay: 0, prem: 0, reg: 25, ndH: 0, otH: 0, hrs: 25, n: 1 }, allow: 0, retro: 0, grossAll: 2500, d: { sss: 0, ph: 0, pi: 50, tax: 0, oth: 0, total: 50 }, net: 2450 } } }
+  });
+  api.setShifts([
+    { id: 531, date: '2026-12-05', startTime: '12:00', endTime: '18:00', hourlyRate: 100, multiplier: 1.0, reg: 25, ot: 0, nd: 0, ndPay: 0, gross: 2500, status: 'worked', jobId: 'job_main' },
+    { id: 532, date: '2026-12-20', startTime: '12:00', endTime: '18:00', hourlyRate: 100, multiplier: 1.0, reg: 35, ot: 0, nd: 0, ndPay: 0, gross: 3500, status: 'worked', jobId: 'job_main' }
+  ]);
+  const rec2 = api.periodData('2026-12-2');
+  assert.strictEqual(rec2.d.sss, 300.00); // Full ₱6,000 MSC since 1st cutoff snapshot paid ₱0!
+  assert.strictEqual(rec2.d.ph, 250.00);
+
+  // 5. High-earner SSS MPF (MSC ₱35,000 max -> ₱1,750 incl. ₱750 MPF) + Official BIR TRAIN Semi-Monthly Withholding Tax!
+  api.setSettings({ schedule: 'semi', deductMode: 'split', autoDeduct: true, mwe: false, statMinGross: 0, holidayExclBasic: false, cutoffData: {} });
+  api.setShifts([
+    { id: 541, date: '2026-12-05', startTime: '08:00', endTime: '16:00', hourlyRate: 250, multiplier: 1.0, reg: 80, ot: 0, nd: 0, ndPay: 0, gross: 20000, status: 'worked', jobId: 'job_main' }
+  ]);
+  const hi = api.periodData('2026-12-1');
+  assert.strictEqual(hi.d.est.msc, 35000);
+  assert.strictEqual(hi.d.est.sssMpf, 750);
+  assert.strictEqual(hi.d.sss, 875.00);  // 50% of ₱1,750
+  assert.strictEqual(hi.d.ph, 500.00);   // 50% of (40000 * 2.5% = 1000)
+  assert.strictEqual(hi.d.pi, 100.00);   // 50% of ₱200 cap
+  // Cutoff taxable = 20,000 - 875 - 500 - 100 = 18,525 -> BIR semi-monthly: 937.50 + (18525 - 16666.6667) * 0.20 = 1,309.17!
+  assert.strictEqual(hi.d.tax, 1309.17);
+});
+
 console.log(`\nAll ${passed} SweldoPulse QA tests finished.`);
 if (process.exitCode) process.exit(process.exitCode);

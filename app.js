@@ -680,133 +680,217 @@ function totals(list) {
   t.hrs = t.reg + t.otH; return t;
 }
 
-/* ================= statutory & tax (2026–2027 PH Crew & DOLE Calibrated) ================= */
+/* ================= statutory & tax (2026–2027 PH Real Protocol: SSS / PhilHealth / Pag-IBIG / BIR TRAIN) ================= */
+// SSS Circular 2024-006 (15% total, 5% EE share): MSC ₱5,000–₱35,000 in ₱500 steps (Regular SS up to ₱20,000 + MPF up to ₱15,000)
 const sssMscOf = amt => Math.min(35000, Math.max(5000, Math.floor((amt + 250) / 500) * 500));
-const phMonthlyOf = basic => Math.min(100000, Math.max(10000, basic)) * 0.025;
+const sssSplitOf = msc => {
+  const regMsc = Math.min(20000, msc), mpfMsc = Math.max(0, msc - 20000);
+  return { total: r2(msc * 0.05), regular: r2(regMsc * 0.05), mpf: r2(mpfMsc * 0.05) };
+};
+// PhilHealth UHC Act (5% total, 2.5% EE share): floor ₱10,000 (₱250/mo) to ceiling ₱100,000 (₱2,500/mo)
+const phMonthlyOf = basic => r2(Math.min(100000, Math.max(10000, basic)) * 0.025);
+// Pag-IBIG HDMF Circular 460: 1% if monthly basic <= ₱1,500, else 2%, capped at ₱10,000 Fund Salary (max ₱200/mo EE)
+const piRateOf = basic => (basic <= 1500 ? 0.01 : 0.02);
+// BIR TRAIN Law Revised Withholding Tax Table (2023–2027, RR 11-2018) evaluated per payroll period
+function birPeriodTax(taxablePerPeriod, periodsPerYear) {
+  if (!(taxablePerPeriod > 0) || !(periodsPerYear > 0)) return 0;
+  const ann = taxablePerPeriod * periodsPerYear;
+  const annTax = ann <= 250000 ? 0
+    : ann <= 400000 ? (ann - 250000) * 0.15
+    : ann <= 800000 ? 22500 + (ann - 400000) * 0.20
+    : ann <= 2000000 ? 102500 + (ann - 800000) * 0.25
+    : ann <= 8000000 ? 402500 + (ann - 2000000) * 0.30
+    : 2202500 + (ann - 8000000) * 0.35;
+  return r2(annTax / periodsPerYear);
+}
+// Reads actual SSS / PhilHealth / Pag-IBIG already recorded on the paired 1st cutoff (snapshot -> manual -> auto estimate)
+function firstCutoffRecordedStat(firstKey, firstGross, firstBasic, mode, minG) {
+  const ex = getCutoffExtra(firstKey);
+  if (ex.snapshot && ex.snapshot.d) {
+    return {
+      sss: r2(Math.max(0, +ex.snapshot.d.sss || 0)),
+      ph: r2(Math.max(0, +ex.snapshot.d.ph || 0)),
+      pi: r2(Math.max(0, +ex.snapshot.d.pi || 0)),
+      fromRecord: true
+    };
+  }
+  if (!settings.autoDeduct && ex.manual) {
+    return {
+      sss: r2(Math.max(0, +ex.manual.sss || 0)),
+      ph: r2(Math.max(0, +ex.manual.ph || 0)),
+      pi: r2(Math.max(0, +ex.manual.pi || 0)),
+      fromRecord: true
+    };
+  }
+  if (!(firstGross > 0)) return { sss: 0, ph: 0, pi: 0, fromRecord: false };
+  const fPi = r2(Math.min(100, firstBasic * piRateOf(firstBasic)));
+  const belowMin = minG > 0 && firstGross < minG;
+  if (mode === 'first') {
+    if (belowMin) return { sss: 0, ph: 0, pi: fPi, fromRecord: false };
+    return { sss: r2(sssMscOf(firstGross) * 0.05), ph: phMonthlyOf(firstBasic), pi: fPi, fromRecord: false };
+  }
+  if (mode === 'split') {
+    if (belowMin) return { sss: 0, ph: 0, pi: fPi, fromRecord: false };
+    return { sss: r2(sssMscOf(firstGross * 2) * 0.05 * 0.5), ph: r2(phMonthlyOf(firstBasic * 2) * 0.5), pi: fPi, fromRecord: false };
+  }
+  // mode === 'last': 1st cutoff deducts Pag-IBIG only; SSS & PhilHealth are taken on 2nd cutoff
+  return { sss: 0, ph: 0, pi: fPi, fromRecord: false };
+}
 function estimateStatutory(key, gross, basic, ignoreJobFilter = false) {
-  const sch = settings.schedule, perMonth = sch === 'monthly' ? 1 : (sch === 'weekly' ? 52 / 12 : 2);
-  const basePay = (basic !== undefined && basic >= 0) ? basic : gross;
+  const sch = settings.schedule;
   const isSemi = sch === 'semi' || sch === 'semi25';
   const isFirst = (sch === 'semi' && /-1$/.test(key)) || (sch === 'semi25' && /-10$/.test(key));
   const isSecond = (sch === 'semi' && /-2$/.test(key)) || (sch === 'semi25' && /-25$/.test(key));
+  const perMonth = sch === 'monthly' ? 1 : (sch === 'weekly' ? 4 : 2);
+  const periodsPerYear = sch === 'monthly' ? 12 : (sch === 'weekly' ? 52 : 24);
+  const basePay = (basic !== undefined && basic >= 0) ? basic : gross;
   const mode = settings.deductMode || 'first';
   const minG = Math.max(0, +(settings.statMinGross ?? 2000) || 0);
   const ym = dstr(periodFromKey(key).end).slice(0, 7);
 
   let sss = 0, ph = 0, pi = 0, monthly = gross, monthlyBasic = basePay, msc = 5000, f = 1 / perMonth;
-  let skippedLow = false, deferred = false, sssNote = '', phNote = '', piRate = 0.02;
+  let skippedLow = false, deferred = false, sssNote = '', phNote = '', piRate = 0.02, pairInfo = null;
 
-  if (isSemi && mode === 'first') {
+  if (isSemi) {
     if (isFirst) {
-      // Real PH Crew payroll: 1st-cutoff SSS uses actual 1st-cutoff gross (not doubled!)
-      monthly = gross;
-      monthlyBasic = basePay;
-      msc = sssMscOf(gross);
-      piRate = basePay <= 1500 ? 0.01 : 0.02;
+      piRate = piRateOf(basePay);
       pi = r2(Math.min(100, basePay * piRate));
-      if (minG > 0 && gross < minG) {
-        sss = 0; ph = 0; f = 0; skippedLow = true; sssNote = `below ${peso(minG)}`; phNote = sssNote;
+      if (mode === 'first') {
+        // Real PH Crew 1st-cutoff protocol: use actual 1st-cutoff gross (never artificially doubled)
+        monthly = gross;
+        monthlyBasic = basePay;
+        msc = sssMscOf(monthly);
+        if (minG > 0 && gross < minG) {
+          sss = 0; ph = 0; f = 0; skippedLow = true; sssNote = `below ${peso(minG)}`; phNote = sssNote;
+        } else {
+          sss = r2(msc * 0.05);
+          ph = phMonthlyOf(monthlyBasic);
+          f = 1; sssNote = '1st cutoff'; phNote = '1st cutoff';
+        }
+      } else if (mode === 'last') {
+        monthly = gross;
+        monthlyBasic = basePay;
+        msc = sssMscOf(monthly);
+        sss = 0; ph = 0; f = 0; sssNote = '2nd cutoff only'; phNote = sssNote;
       } else {
-        sss = r2(msc * 0.05);
-        ph = r2(phMonthlyOf(basePay));
-        f = 1; sssNote = '1st cutoff'; phNote = '1st cutoff';
+        // Split 50/50 on 1st cutoff: project full month from 1st half (2nd cutoff reconciles against actuals)
+        monthly = r2(gross * 2);
+        monthlyBasic = r2(basePay * 2);
+        msc = sssMscOf(monthly);
+        if (minG > 0 && gross < minG) {
+          sss = 0; ph = 0; f = 0; skippedLow = true; sssNote = `below ${peso(minG)}`; phNote = sssNote;
+        } else {
+          sss = r2(msc * 0.05 * 0.5);
+          ph = r2(phMonthlyOf(monthlyBasic) * 0.5);
+          f = 0.5; sssNote = 'split 50%'; phNote = sssNote;
+        }
       }
-    } else {
-      // 2nd cutoff: true-up actual 1st + 2nd cutoff monthly totals (exact SSS bracket diff & Pag-IBIG 1%->2% true-up)
+    } else if (isSecond) {
+      // Real PH 2nd-cutoff protocol: combine exact actual 1st + 2nd cutoff totals — NEVER artificially double 2nd cutoff!
       const firstKey = sch === 'semi25' ? key.replace(/-25$/, '-10') : key.replace(/-2$/, '-1');
       const firstList = shiftsIn(firstKey, ignoreJobFilter).filter(isShiftActive);
-      const firstRetro = getStatExtra(firstKey);
-      const firstGross = r2(firstList.reduce((a, s) => a + s.gross, 0) + firstRetro);
+      const firstGross = r2(firstList.reduce((a, s) => a + s.gross, 0) + getStatExtra(firstKey));
       const firstBasic = r2(firstList.reduce((a, s) => a + shiftBasicPay(s), 0));
-      monthly = r2(firstGross + gross);
-      monthlyBasic = r2(firstBasic + basePay);
+      const firstRec = firstCutoffRecordedStat(firstKey, firstGross, firstBasic, mode, minG);
+
+      const hasFirstData = firstGross > 0 || firstList.length > 0 || firstRec.fromRecord;
+      if (mode === 'split' && !hasFirstData) {
+        // Mid-month starter in split mode (no 1st-cutoff logs): estimate from 2nd cutoff
+        monthly = r2(gross * 2);
+        monthlyBasic = r2(basePay * 2);
+      } else {
+        monthly = r2(firstGross + gross);
+        monthlyBasic = r2(firstBasic + basePay);
+      }
       msc = sssMscOf(monthly);
       const fullSss = r2(msc * 0.05);
-      const fullPh = r2(phMonthlyOf(monthlyBasic));
-      const firstPaidStat = minG > 0 ? (firstGross >= minG) : (firstGross > 0);
-      if (firstPaidStat) {
-        const firstPaidSss = r2(sssMscOf(firstGross) * 0.05);
-        const firstPaidPh = r2(phMonthlyOf(firstBasic));
-        sss = r2(Math.max(0, fullSss - firstPaidSss));
-        ph = r2(Math.max(0, fullPh - firstPaidPh));
-        f = sss > 0 ? 1 : 0;
-        sssNote = sss > 0 ? 'bracket adj' : 'paid on 1st';
-        phNote = ph > 0 ? 'bracket adj' : 'paid on 1st';
-      } else {
-        if (minG > 0 && gross < minG) {
+      const fullPh = phMonthlyOf(monthlyBasic);
+
+      // Universal Pag-IBIG 2nd-cutoff reconciliation (catches 1%->2% crossover & enforces ₱200/mo ceiling across all modes)
+      const actualMoBasic = r2(firstBasic + basePay);
+      piRate = piRateOf(actualMoBasic);
+      const fullPi = r2(Math.min(200, actualMoBasic * piRate));
+      pi = r2(Math.max(0, fullPi - firstRec.pi));
+
+      if (mode === 'first') {
+        if (firstRec.sss > 0 || firstRec.ph > 0) {
+          sss = r2(Math.max(0, fullSss - firstRec.sss));
+          ph = r2(Math.max(0, fullPh - firstRec.ph));
+          f = sss > 0 ? 1 : 0;
+          sssNote = sss > 0 ? 'bracket adj' : 'paid on 1st';
+          phNote = ph > 0 ? 'bracket adj' : 'paid on 1st';
+        } else if (minG > 0 && monthly < minG) {
           sss = 0; ph = 0; f = 0; skippedLow = true; sssNote = `below ${peso(minG)}`; phNote = sssNote;
         } else {
           sss = fullSss; ph = fullPh; f = 1; deferred = firstGross > 0;
           sssNote = firstGross > 0 ? 'deferred from 1st' : '2nd cutoff catch-up';
           phNote = sssNote;
         }
+      } else if (mode === 'last') {
+        // 2nd cutoff only: deduct exact full-month statutory on actual monthly total (minus any manually recorded 1st-cutoff amount)
+        if (minG > 0 && monthly < minG) {
+          sss = 0; ph = 0; f = 0; skippedLow = true; sssNote = `below ${peso(minG)}`; phNote = sssNote;
+        } else {
+          sss = r2(Math.max(0, fullSss - firstRec.sss));
+          ph = r2(Math.max(0, fullPh - firstRec.ph));
+          f = 1;
+          sssNote = firstRec.sss > 0 ? 'bracket adj' : '2nd cutoff';
+          phNote = firstRec.ph > 0 ? 'bracket adj' : '2nd cutoff';
+        }
+      } else {
+        // Split 50/50 on 2nd cutoff: 50% of actual monthly total (or full month if 1st cutoff was deferred below minG)
+        if (minG > 0 && monthly < minG) {
+          sss = 0; ph = 0; f = 0; skippedLow = true; sssNote = `below ${peso(minG)}`; phNote = sssNote;
+        } else if (firstGross > 0 && firstRec.sss === 0 && !firstRec.fromRecord) {
+          sss = fullSss; ph = fullPh; f = 1; deferred = true;
+          sssNote = 'deferred from 1st'; phNote = sssNote;
+        } else {
+          sss = r2(fullSss * 0.5);
+          ph = r2(fullPh * 0.5);
+          f = 0.5; sssNote = 'split 50%'; phNote = sssNote;
+        }
       }
-      // Pag-IBIG 2nd-cutoff true-up (catches 1% -> 2% transition if 1st cutoff basic <= 1,500 & monthly > 1,500)
-      piRate = monthlyBasic <= 1500 ? 0.01 : 0.02;
-      const firstPiRate = firstBasic <= 1500 ? 0.01 : 0.02;
-      const firstPaidPi = r2(Math.min(100, firstBasic * firstPiRate));
-      const fullPi = r2(Math.min(200, monthlyBasic * piRate));
-      pi = r2(Math.max(0, fullPi - firstPaidPi));
+      pairInfo = { firstKey, firstGross, firstBasic, firstSss: firstRec.sss, firstPh: firstRec.ph, firstPi: firstRec.pi, firstShifts: firstList.length };
+    }
+  } else if (sch === 'monthly') {
+    monthly = gross;
+    monthlyBasic = basePay;
+    msc = sssMscOf(monthly);
+    piRate = piRateOf(monthlyBasic);
+    pi = r2(Math.min(200, monthlyBasic * piRate));
+    if (minG > 0 && gross < minG) {
+      sss = 0; ph = 0; f = 0; skippedLow = true; sssNote = `below ${peso(minG)}`; phNote = sssNote;
+    } else {
+      sss = r2(msc * 0.05);
+      ph = phMonthlyOf(monthlyBasic);
+      f = 1; sssNote = 'monthly'; phNote = 'monthly';
     }
   } else {
-    // Split / Last / Weekly / Monthly modes
-    if (isFirst) {
-      monthly = gross * 2;
-      monthlyBasic = basePay * 2;
-    } else if (isSemi && isSecond) {
-      const firstKey = sch === 'semi25' ? key.replace(/-25$/, '-10') : key.replace(/-2$/, '-1');
-      const paired = [...shiftsIn(firstKey, ignoreJobFilter), ...shiftsIn(key, ignoreJobFilter)].filter(isShiftActive);
-      const monthActual = paired.reduce((a, s) => a + s.gross, 0) + getStatExtra(firstKey) + getStatExtra(key);
-      const monthBasicActual = paired.reduce((a, s) => a + shiftBasicPay(s), 0);
-      monthly = Math.max(monthActual, gross * perMonth);
-      monthlyBasic = Math.max(monthBasicActual, basePay * perMonth);
-    } else {
-      const monthActual = shifts.filter(s => s.date.startsWith(ym) && isShiftActive(s) && (ignoreJobFilter || matchJobFilter(s))).reduce((a, s) => a + s.gross, 0);
-      const monthBasicActual = shifts.filter(s => s.date.startsWith(ym) && isShiftActive(s) && (ignoreJobFilter || matchJobFilter(s))).reduce((a, s) => a + shiftBasicPay(s), 0);
-      monthly = Math.max(monthActual, gross * perMonth);
-      monthlyBasic = Math.max(monthBasicActual, basePay * perMonth);
-    }
+    // Weekly schedule: use actual month total once multiple weeks exist (otherwise 4-week monthly projection), 1/4 per week
+    const moShifts = shifts.filter(s => s.date.startsWith(ym) && isShiftActive(s) && (ignoreJobFilter || matchJobFilter(s)));
+    const monthActual = r2(moShifts.reduce((a, s) => a + s.gross, 0));
+    const monthBasicActual = r2(moShifts.reduce((a, s) => a + shiftBasicPay(s), 0));
+    const moWeeks = new Set(moShifts.map(s => periodOf(s.date, 'weekly').key)).size;
+    monthly = moWeeks >= 3 ? monthActual : Math.max(monthActual, r2(gross * 4));
+    monthlyBasic = moWeeks >= 3 ? monthBasicActual : Math.max(monthBasicActual, r2(basePay * 4));
     msc = sssMscOf(monthly);
-    const sssM = msc * 0.05;
-    const phM = phMonthlyOf(monthlyBasic);
-    piRate = monthlyBasic <= 1500 ? 0.01 : 0.02;
-    pi = r2(Math.min(200 / perMonth, basePay * piRate));
-    if (isSemi && mode === 'last') {
-      if (isSecond) {
-        if (minG > 0 && gross < minG) { f = 0; skippedLow = true; sssNote = `below ${peso(minG)}`; }
-        else { f = 1; sssNote = '2nd cutoff'; }
-      } else { f = 0; sssNote = '2nd cutoff only'; }
+    piRate = piRateOf(monthlyBasic);
+    pi = r2(Math.min(50, basePay * piRate));
+    if (minG > 0 && gross < minG) {
+      sss = 0; ph = 0; f = 0; skippedLow = true; sssNote = `below ${peso(minG)}`; phNote = sssNote;
     } else {
-      if (minG > 0 && gross < minG) { f = 0; skippedLow = true; sssNote = `below ${peso(minG)}`; }
-      else { f = 1 / perMonth; sssNote = isSemi ? 'split 50%' : ''; }
+      sss = r2(msc * 0.05 / 4);
+      ph = r2(phMonthlyOf(monthlyBasic) / 4);
+      f = 0.25; sssNote = 'weekly (1/4)'; phNote = sssNote;
     }
-    phNote = sssNote;
-    sss = r2(sssM * f);
-    ph = r2(phM * f);
   }
 
-  let taxM = 0;
-  if (!settings.mwe) {
-    const sssAnn = sssMscOf(isSemi && mode === 'first' && isFirst ? gross * 2 : monthly) * 0.05;
-    const phAnn = phMonthlyOf(isSemi && mode === 'first' && isFirst ? basePay * 2 : monthlyBasic);
-    const piAnn = Math.min(200, (isSemi && mode === 'first' && isFirst ? basePay * 2 : monthlyBasic) * piRate);
-    const moTaxBase = isSemi && mode === 'first' && isFirst ? gross * 2 : monthly;
-    const t = Math.max(0, moTaxBase - sssAnn - phAnn - piAnn) * 12;
-    const a = t <= 250000 ? 0 : t <= 400000 ? (t - 250000) * .15 : t <= 800000 ? 22500 + (t - 400000) * .20 : t <= 2000000 ? 102500 + (t - 800000) * .25 : t <= 8000000 ? 402500 + (t - 2000000) * .30 : 2202500 + (t - 8000000) * .35;
-    taxM = a / 12;
-  }
-  let pairInfo = null;
-  if (isSemi && isSecond) {
-    const fk = sch === 'semi25' ? key.replace(/-25$/, '-10') : key.replace(/-2$/, '-1');
-    const fl = shiftsIn(fk, ignoreJobFilter).filter(isShiftActive);
-    const fg = r2(fl.reduce((a, s) => a + s.gross, 0) + getStatExtra(fk));
-    const fb = r2(fl.reduce((a, s) => a + shiftBasicPay(s), 0));
-    const fPaid = minG > 0 ? fg >= minG : fg > 0;
-    const fSss = (mode === 'first' && fPaid) ? r2(sssMscOf(fg) * 0.05) : 0;
-    const fPi = r2(Math.min(100, fb * (fb <= 1500 ? 0.01 : 0.02)));
-    pairInfo = { firstKey: fk, firstGross: fg, firstBasic: fb, firstSss: fSss, firstPi: fPi, firstShifts: fl.length };
-  }
-  return { sss, ph, pi, tax: r2(taxM / perMonth), monthly, msc, f, skippedLow, deferred, sssNote, phNote, piRate, pairInfo };
+  // Official BIR TRAIN Law Per-Period Withholding Tax (MWE statutory pay + OT/ND/Holiday are 100% exempt)
+  const cutoffTaxable = r2(Math.max(0, gross - sss - ph - pi));
+  const tax = settings.mwe ? 0 : birPeriodTax(cutoffTaxable, periodsPerYear);
+  const sssSplit = sssSplitOf(msc);
+
+  return { sss, ph, pi, tax, monthly, monthlyBasic, msc, sssMpf: sssSplit.mpf, f, skippedLow, deferred, sssNote, phNote, piRate, pairInfo };
 }
 const getCutoffExtra = key => (settings.cutoffData && settings.cutoffData[key]) || {};
 function ensureCutoffExtra(key) { if (!settings.cutoffData || typeof settings.cutoffData !== 'object') settings.cutoffData = {}; if (!settings.cutoffData[key]) settings.cutoffData[key] = {}; return settings.cutoffData[key]; }
@@ -2110,8 +2194,10 @@ function renderPayslip() {
   }
   const n = $('stat-note'), capNote = d.capped ? ' Capped at your pay.' : '';
   if (settings.autoDeduct && d.est) {
-    const lowTxt = d.est.skippedLow ? ' SSS & PhilHealth skipped (low pay).' : (d.est.deferred ? ' Includes last cutoff’s SSS & PhilHealth.' : '');
-    n.textContent = `Estimated.${settings.mwe ? ' No tax on minimum wage.' : ''}${lowTxt}${capNote}`;
+    const mpfTxt = d.est.sssMpf > 0 ? ` (incl. ${peso(d.est.sssMpf)} MPF)` : '';
+    const lowTxt = d.est.skippedLow ? ' SSS & PhilHealth skipped (low pay).' : (d.est.deferred ? ' Includes 1st period SSS & PhilHealth.' : '');
+    const taxTxt = settings.mwe ? ' · No income tax (min. wage)' : (d.tax > 0 ? ' · BIR tax applied' : ' · Tax-free bracket');
+    n.textContent = `SSS bracket ${peso(d.est.msc)}${mpfTxt} · Pag-IBIG ${Math.round(d.est.piRate * 100)}%${taxTxt}.${lowTxt}${capNote}`;
   } else n.textContent = 'Type the amounts on your payslip.' + capNote;
   const gn = $('ps-gig-note');
   if (gn) {
