@@ -85,7 +85,7 @@
   "redirects": [
     {
       "source": "/android",
-      "destination": "https://github.com/Kakashimoto14/SuweldoPulse/releases/latest/download/SweldoPulse.apk",
+      "destination": "/download.html?platform=android",
       "permanent": false
     },
     {
@@ -95,7 +95,7 @@
     },
     {
       "source": "/ios",
-      "destination": "https://github.com/Kakashimoto14/SuweldoPulse/releases/latest/download/SweldoPulse.ipa",
+      "destination": "/download.html?platform=ios",
       "permanent": false
     },
     {
