@@ -210,6 +210,7 @@ test('holidayFor: 2027 & 2029 Good Friday & Pre-Holiday 1.3x toggle', () => {
 test('PH_WAGE_PRESETS: current NCR-28, CALABARZON WO IVA-23, Ilocos, Bicol, SOCCSKSARGEN present', () => {
   assert.strictEqual(api.PH_WAGE_PRESETS.ncr_nonagri.daily, 755);
   assert.strictEqual(api.PH_WAGE_PRESETS.ncr_nonagri.rate, 94.375, '₱755 / 8 hours keeps exact hourly precision');
+  Object.entries(api.PH_WAGE_PRESETS).forEach(([key, p]) => assert.ok(Math.abs(p.rate * 8 - p.daily) < 0.001, key + ' hourly rate must reproduce its daily wage'));
   assert.strictEqual(api.PH_WAGE_PRESETS.ncr_retail.daily, 718);
   assert.strictEqual(api.PH_WAGE_PRESETS.ncr_2027_nonagri, undefined);
   assert.ok(appCode.includes("settings.calabarzonArea === 'ncr_2027_nonagri'") && appCode.includes("settings.hourlyRate = PH_WAGE_PRESETS.ncr_nonagri.rate"), 'saved users of the withdrawn NCR-27 preset migrate to NCR-28');
