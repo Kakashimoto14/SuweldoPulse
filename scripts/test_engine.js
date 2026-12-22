@@ -637,5 +637,21 @@ test('v2.14.0 iOS & Dual Download: native iOS project, dual workflow, download p
   assert.ok(appCode.includes("idbPut('sp_rev_' + key, rev)"));
 });
 
+
+test('v3.0.0 UI/UX Overhaul: holiday visibility, quick dates, 44px targets, 12px+ font floor & zero jargon', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(ROOT, 'app.css'), 'utf8');
+  const shiftSec = html.slice(html.indexOf('id="m-shift-form"'), html.indexOf('id="m-gig-form"'));
+  assert.ok(shiftSec.indexOf('id="m-holiday"') > shiftSec.indexOf('id="m-date"'), 'holiday banner below date');
+  assert.ok(shiftSec.indexOf('id="m-holiday"') < shiftSec.indexOf('id="m-time-sel"'), 'holiday banner above shift hours');
+  assert.ok(shiftSec.includes('id="m-qd-today"') && shiftSec.includes('id="m-qd-yest"'), 'quick Today/Yesterday buttons');
+  const setSec = html.slice(html.indexOf('id="view-settings"'), html.indexOf('</main>'));
+  assert.ok(!setSec.includes('IndexedDB storage ready'), 'no IndexedDB jargon in Settings');
+  assert.ok(setSec.includes('class="lottie-box hidden"'), 'developer Lottie player hidden from Settings');
+  const smallFonts = [...css.matchAll(/font-size:\s*([0-9.]+)px/g)].map(m => parseFloat(m[1])).filter(v => v < 12);
+  assert.strictEqual(smallFonts.length, 0, 'expected 0 font-size rules below 12px, got ' + smallFonts.join(','));
+  assert.ok(css.includes('.icon-btn{width:44px;height:44px') && css.includes('.btn.sm{min-height:44px'));
+});
+
 console.log(`\nAll ${passed} SweldoPulse QA tests finished.`);
 if (process.exitCode) process.exit(process.exitCode);

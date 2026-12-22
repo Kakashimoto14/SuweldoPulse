@@ -1,4 +1,4 @@
-const APP_VERSION = '2.14.0';
+const APP_VERSION = '3.0.0';
 const DEFAULT_REPO = 'Kakashimoto14/SuweldoPulse';
 const SHIFTS_KEY = 'sweldo_pulse_shifts_v2', SETTINGS_KEY = 'sweldo_pulse_settings_v2', GIGS_KEY = 'sweldo_pulse_gigs_v1', EXP_KEY = 'sweldo_pulse_expenses_v1', DEBTS_KEY = 'sweldo_pulse_debts_v1', LOCK_KEY = 'sweldo_pulse_lock_v1', BK_KEY = 'sweldo_pulse_last_backup', TOUR_KEY = 'sweldo_pulse_tour_done_v1';
 const $ = id => document.getElementById(id), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -2026,7 +2026,7 @@ function renderPayslip() {
     if (showPair) {
       pairBox.dataset.fk = pi.firstKey;
       const fp = periodFromKey(pi.firstKey);
-      setHTML($('ps-pair-txt'), `Paired w/ <b>${esc(fp.label)}</b> · ${peso(pi.firstGross)} gross (${pi.firstShifts} sh) · ${peso(pi.firstSss)} SSS · ${peso(pi.firstPi)} Pag-IBIG`);
+      setHTML($('ps-pair-txt'), `Combined with <b>${esc(fp.label)}</b> (${peso(pi.firstGross)} earned · ${peso(pi.firstSss)} SSS already paid)`);
     }
   }
   const psBasic = t.dispBasic !== undefined ? t.dispBasic : t.basic;
@@ -2041,7 +2041,17 @@ function renderPayslip() {
   $('ps-allow-row').classList.toggle('hidden', !(D.allow > 0));
   if (D.allow > 0) setText($('ps-allow'), '+' + peso(D.allow));
   setText($('ps-gross'), peso(D.grossAll));
-  setText($('ps-sss'), '−' + peso(d.sss)); setText($('ps-ph'), '−' + peso(d.ph)); setText($('ps-pi'), '−' + peso(d.pi)); setText($('ps-tax'), '−' + peso(d.tax)); setText($('ps-oth'), '−' + peso(d.oth)); { const r = $('ps-oth').closest && $('ps-oth').closest('.ps-row'); if (r) r.classList.toggle('hidden', !(d.oth > 0)); }
+  setText($('ps-sss'), '−' + peso(d.sss)); setText($('ps-ph'), '−' + peso(d.ph)); setText($('ps-pi'), '−' + peso(d.pi)); setText($('ps-tax'), '−' + peso(d.tax)); setText($('ps-oth'), '−' + peso(d.oth));
+  if ($('ps-nd-row')) $('ps-nd-row').classList.toggle('hidden', !(t.nd > 0));
+  if ($('ps-ot-row')) $('ps-ot-row').classList.toggle('hidden', !(t.otPay > 0));
+  if ($('ps-tax-row')) $('ps-tax-row').classList.toggle('hidden', !(d.tax > 0));
+  if ($('ps-oth-row')) $('ps-oth-row').classList.toggle('hidden', !(d.oth > 0));
+  const adjChip = $('ded-adj-chip');
+  if (adjChip) {
+    const adjCount = (D.holPay > 0 ? 1 : 0) + (D.retro > 0 ? 1 : 0) + (D.allow > 0 ? 1 : 0) + (d.oth > 0 ? 1 : 0) + (!settings.autoDeduct ? 1 : 0);
+    adjChip.classList.toggle('hidden', !adjCount);
+    if (adjCount) setText(adjChip, `${adjCount} active`);
+  }
   setText($('ps-tot-ded'), '−' + peso(d.total));
   setText($('ps-net'), peso(D.net));
   const lBtn = $('ps-lock-btn'), lBar = $('ps-lock-bar');
@@ -2333,7 +2343,7 @@ function setExactTimeMode(on) {
   ui.exactTime = !!on;
   if ($('m-time-sel')) $('m-time-sel').classList.toggle('hidden', ui.exactTime);
   if ($('m-time-exact')) $('m-time-exact').classList.toggle('hidden', !ui.exactTime);
-  if ($('m-tmode-btn')) setText($('m-tmode-btn'), ui.exactTime ? '30m list' : 'Exact min');
+  if ($('m-tmode-btn')) setText($('m-tmode-btn'), ui.exactTime ? 'Quick list' : 'Exact time');
 }
 function syncExactFromSel() {
   if ($('m-start-ex') && $('m-start')) $('m-start-ex').value = $('m-start').value;
@@ -2410,10 +2420,28 @@ function ensureMultOption(m) {
   if (![...sel.options].some(o => o.value === v)) { const o = document.createElement('option'); o.value = v; o.textContent = `Custom (${+v}×)`; sel.appendChild(o); }
   sel.value = v;
 }
+function syncQuickDatePills() {
+  const cur = ($('m-date') && $('m-date').value) || '';
+  const td = today(), yd = dstr(addDays(pd(td), -1));
+  if ($('m-qd-today')) $('m-qd-today').classList.toggle('on', cur === td);
+  if ($('m-qd-yest')) $('m-qd-yest').classList.toggle('on', cur === yd);
+}
+function setQuickShiftDate(offsetDays) {
+  const target = dstr(addDays(pd(today()), offsetDays));
+  if ($('m-date')) $('m-date').value = target;
+  onDateChange(false);
+}
 function onDateChange(keepMult) {
   const date = $('m-date').value || today(), h = holidayFor(date), box = $('m-holiday');
-  if (h) { box.textContent = holidayBadgeText(h); box.classList.remove('hidden'); if (!keepMult) $('m-mult').value = h.mult.toFixed(2); }
-  else { box.classList.add('hidden'); if (!keepMult) $('m-mult').value = '1.00'; }
+  syncQuickDatePills();
+  if (h) {
+    box.innerHTML = `<span class="hb-dot" aria-hidden="true"></span><span>${esc(holidayBadgeText(h))}</span>`;
+    box.classList.remove('hidden');
+    if (!keepMult) $('m-mult').value = h.mult.toFixed(2);
+  } else {
+    box.classList.add('hidden');
+    if (!keepMult) $('m-mult').value = '1.00';
+  }
   if (!keepMult) setShiftStatus(date > today() ? 'scheduled' : 'worked');
   updatePreview();
 }
@@ -2439,7 +2467,7 @@ function openShift(id = null) {
     if ($('m-late')) $('m-late').value = s.lateMin > 0 ? s.lateMin : '';
     if ($('m-early')) $('m-early').value = s.earlyMin > 0 ? s.earlyMin : '';
     if ($('m-brk-start')) $('m-brk-start').value = s.brkStart || '';
-    if ($('m-more')) $('m-more').open = !!(s.lateMin || s.earlyMin || s.brkStart);
+    if ($('m-more')) $('m-more').open = !!(s.note || s.lateMin || s.earlyMin || s.brkStart);
     $('m-rate').value = s.hourlyRate || settings.hourlyRate;
     $('m-mult').value = (s.restDay && Math.abs(s.multiplier - 1.3) < 0.001) ? '1.30r' : s.multiplier.toFixed(2);
     if (!$('m-mult').value) { ensureMultOption(s.multiplier); } $('m-note').value = s.note || ''; modalBrk = s.breakMin || 0; modalStatus = shiftStatusOf(s); onDateChange(true);
@@ -4871,13 +4899,13 @@ function initBrand() {
   setTimeout(dismissSplash, matchMedia('(prefers-reduced-motion: reduce)').matches ? 500 : 1300);
 }
 const RELEASE_NOTES = {
-  version: '2.14.0',
-  sub: 'iOS app, dual download page & stability fixes',
+  version: '3.0.0',
+  sub: 'Cleaner, easier to use — same exact pay math',
   items: [
-    ['iPhone & iPad ready', 'ok', 'Native iOS .ipa builds alongside Android APK, plus zero-zoom inputs, smooth modal scroll lock, Face ID & haptics.'],
-    ['Download page', 'ok', 'New /download page lets Android and iPhone users pick the easiest free install in one tap.'],
-    ['Safer offline data', '', 'IndexedDB revision sync prevents stale writes, Insights 13th-month matches Payslip YTD, and offline routing is hardened.'],
-    ['iOS backups', '', 'Encrypted backups save as .spbackup.json on iPhone so Apple Files opens them smoothly.']
+    ['Faster shift logging', 'ok', 'One-tap Today/Yesterday buttons, prominent Holiday alerts right below the date, and optional fields tucked neatly away.'],
+    ['Bigger taps & type', 'ok', '44px+ buttons and 12px+ readable text across every screen, following Apple HIG and Material 3 comfort guidelines.'],
+    ['Receipt-style payslip', '', 'Hides ₱0.00 clutter rows, uses plain everyday words, and folds extra adjustments until you need them.'],
+    ['Zero jargon Settings', '', 'Removed developer clutter while keeping every PH payroll rule, PIN lock, encrypted backup, and iOS/Android build intact.']
   ]
 };
 
@@ -5323,8 +5351,7 @@ function idbGet(key) {
 }
 function updateIdbStatus() {
   const el = $('idb-status'); if (!el) return;
-  if (typeof indexedDB === 'undefined') { setText(el, 'Local storage mode'); return; }
-  setText(el, _idbReady ? `IndexedDB mirror active · ${shifts.length} shifts synced` : 'IndexedDB storage ready');
+  setText(el, shifts.length ? `Saved safely on this phone · ${shifts.length} shift${shifts.length === 1 ? '' : 's'}` : 'Saved safely on this phone');
 }
 async function hydrateFromIDB() {
   if (typeof indexedDB === 'undefined') return;
@@ -5666,7 +5693,7 @@ function updateSettingsSummaries() {
   const schMap = { semi: '1–15 / 16–end', semi25: '11–25 / 26–10', weekly: 'Weekly', monthly: 'Monthly' };
   const profLbl = (WORK_PROFILES[settings.workProfile] && WORK_PROFILES[settings.workProfile].label.split(' ')[0]) || 'Custom';
   setText($('set-hero-title'), `${job ? job.name : 'Main job'} · ${peso(settings.hourlyRate)}/hr`);
-  setText($('set-hero-sub'), `${schMap[settings.schedule] || 'Semi-monthly'} · ${profLbl} · ${settings.mwe ? 'MWE' : 'TRAIN'}`);
+  setText($('set-hero-sub'), `${schMap[settings.schedule] || 'Semi-monthly'} · ${settings.mwe ? 'No income tax' : 'With income tax'}`);
   setText($('sg-payroll-sum'), `${peso(settings.hourlyRate)}/hr · ${schMap[settings.schedule] || 'Semi'}`);
   const alertsOn = (settings.notifEnabled ? 1 : 0) + (settings.dueNotifEnabled !== false ? 1 : 0) + (settings.planNudgeEnabled !== false ? 1 : 0);
   setText($('sg-budget-sum'), `${settings.budgetNeeds}/${settings.budgetWants}/${settings.budgetSavings} · ${alertsOn} reminder${alertsOn === 1 ? '' : 's'}`);

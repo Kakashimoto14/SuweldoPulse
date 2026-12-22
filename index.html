@@ -144,7 +144,7 @@ if(window.AndroidBridge){
       <button type="button" class="sb-it press" id="sb-settings" onclick="go('settings')"><svg class="ic sm"><use href="#i-sliders"/></svg>Settings</button>
     </nav>
     <div class="sb-foot">
-      <span class="num" id="sb-ver">v2.14.0</span>
+      <span class="num" id="sb-ver">v3.0.0</span>
       <button type="button" class="link" style="padding:2px 4px;font-size:11.5px" onclick="showWhatsNew()">What's new</button>
     </div>
   </aside>
@@ -198,7 +198,7 @@ if(window.AndroidBridge){
                 <div class="w-amt" id="hero-amt"><span class="cur">₱</span><span class="int" id="amt-int">0</span><span class="dec" id="amt-dec">.00</span></div>
                 <div class="w-meta-row"><span class="w-delta num hidden" id="w-delta"></span><span class="w-sub" id="w-sub"></span></div>
               </div>
-              <div class="ring-wrap"><div class="ring" id="ring" title="Cutoff progress"><svg viewBox="0 0 40 40"><circle class="tr" cx="20" cy="20" r="16"/><circle class="pg" id="ring-pg" cx="20" cy="20" r="16"/></svg><div class="tx"><b id="ring-n">0</b><small id="ring-u">days</small></div></div><span class="ring-cap" id="ring-cap">left in cutoff</span></div>
+              <div class="ring-wrap"><div class="ring" id="ring" title="Cutoff progress"><svg viewBox="0 0 40 40"><circle class="tr" cx="20" cy="20" r="16"/><circle class="pg" id="ring-pg" cx="20" cy="20" r="16"/></svg><div class="tx"><b id="ring-n">0</b><small id="ring-u">days</small></div></div><span class="ring-cap" id="ring-cap">left in period</span></div>
             </div>
             <div class="spark-box" id="spark-box" onclick="event.stopPropagation()"><div class="spark-tip num hidden" id="spark-tip"></div><svg class="spark" id="spark" viewBox="0 0 300 38" aria-hidden="true"></svg></div>
             <div class="w-goal hidden" id="w-goal" role="button" tabindex="0" onclick="event.stopPropagation();openGoalSettings()" title="Tap to edit pay goal"><span id="g-txt"></span><span class="gb"><i id="g-fill"></i></span></div>
@@ -227,9 +227,9 @@ if(window.AndroidBridge){
       <div class="desk-grid">
         <div class="desk-col">
           <div class="qa">
-            <button type="button" class="qa-i" onclick="openBulkSheet()"><span class="qa-ic"><svg class="ic"><use href="#i-layers"/></svg></span>Bulk week</button>
+            <button type="button" class="qa-i" onclick="openBulkSheet()"><span class="qa-ic"><svg class="ic"><use href="#i-layers"/></svg></span>Log week</button>
             <button type="button" class="qa-i" onclick="go('insights')"><span class="qa-ic"><svg class="ic"><use href="#i-chart"/></svg></span>Insights</button>
-            <button type="button" class="qa-i" onclick="openIO()"><span class="qa-ic"><svg class="ic"><use href="#i-cal"/></svg></span>Paste roster</button>
+            <button type="button" class="qa-i" onclick="openIO()"><span class="qa-ic"><svg class="ic"><use href="#i-cal"/></svg></span>Import schedule</button>
           </div>
 
           <div class="timer-bar" id="timer-bar">
@@ -265,7 +265,7 @@ if(window.AndroidBridge){
 
         <div class="desk-col">
           <button type="button" class="card bcard press" onclick="go('budget')">
-            <div class="row between"><div class="row" style="gap:8px"><span class="bc-ic"><svg class="ic"><use href="#i-pie"/></svg></span><div><span class="card-t">Budget plan</span><p class="card-s num hidden" id="bc-tot-line" style="margin-top:0"></p></div></div><span class="chip ok num" id="bc-save">Save ₱0.00</span></div>
+            <div class="row between"><div class="row" style="gap:8px"><span class="bc-ic"><svg class="ic"><use href="#i-pie"/></svg></span><div><span class="card-t">Spending plan</span><p class="card-s num hidden" id="bc-tot-line" style="margin-top:0"></p></div></div><span class="chip ok num" id="bc-save">Save ₱0.00</span></div>
             <div class="stackbar" style="margin-top:12px"><i class="c-needs" id="bc-bn"></i><i class="c-wants" id="bc-bw"></i><i class="c-save" id="bc-bs"></i></div>
             <div class="bc-cols">
               <div><span class="bc-l"><i class="c-needs"></i>Needs <em id="bc-pn">70%</em></span><b class="num" id="bc-an">₱0.00</b></div>
@@ -276,7 +276,7 @@ if(window.AndroidBridge){
           </button>
 
           <div class="card hidden" id="trend-card">
-            <div class="card-h" style="margin-bottom:10px"><div><p class="card-t">Cutoff trend</p><p class="card-s" id="trend-sub">Take-home</p></div><span class="chip mute num" id="trend-delta">—</span></div>
+            <div class="card-h" style="margin-bottom:10px"><div><p class="card-t">Recent pay periods</p><p class="card-s" id="trend-sub">Take-home</p></div><span class="chip mute num" id="trend-delta">—</span></div>
             <div class="trend-bars" id="trend-bars"></div>
           </div>
         </div>
@@ -463,44 +463,44 @@ if(window.AndroidBridge){
       <div class="desk-grid eq">
       <div class="desk-col">
       <div class="card">
-        <div class="card-h" style="margin-bottom:8px">
-          <div><p class="card-t">Payslip Statement</p><p class="card-s num" id="ps-hours">0.0h regular · 0.0h night · 0.0h overtime</p></div>
+        <div class="card-h" style="margin-bottom:10px">
+          <div><p class="card-t">Your Payslip</p><p class="card-s num" id="ps-hours">0.0h regular · 0.0h night · 0.0h overtime</p></div>
           <div class="row" style="gap:6px">
             <button type="button" class="ps-lock-btn press hidden" id="ps-lock-btn" onclick="toggleCutoffLock()"><svg class="ic xs"><use href="#i-lock"/></svg><span id="ps-lock-txt">Lock</span></button>
             <span class="chip" id="ps-badge">2nd cutoff</span>
           </div>
         </div>
-        <div class="ps-lock-bar on hidden" id="ps-lock-bar"><span id="ps-lock-msg">Snapshot frozen — rate &amp; rule changes won't alter this cutoff</span><button type="button" class="link" style="padding:2px 4px;color:inherit" onclick="unlockCutoffSnapshot(selKey)">Unlock</button></div>
+        <div class="ps-lock-bar on hidden" id="ps-lock-bar"><span id="ps-lock-msg">Locked — past pay won't change</span><button type="button" class="link" style="padding:2px 6px;color:inherit" onclick="unlockCutoffSnapshot(selKey)">Unlock</button></div>
 
         <div class="ps-ratio hidden" id="ps-ratio">
-          <div class="row between" style="font-size:11.5px"><span class="muted">Take-home ratio <b id="ps-kept-pct" class="num" style="color:var(--ok)">0%</b></span><span class="num muted" id="ps-eff-rate">Eff. ₱0.00/hr</span></div>
+          <div class="row between" style="font-size:12.5px"><span class="muted">You keep <b id="ps-kept-pct" class="num" style="color:var(--ok)">0%</b></span><span class="num muted" id="ps-eff-rate">Avg ₱0.00/hr</span></div>
           <div class="ps-ratio-bar"><i class="kept" id="ps-bar-kept" style="width:100%"></i><i class="ded" id="ps-bar-ded" style="width:0%"></i></div>
         </div>
 
         <div class="ps-audit hidden" id="ps-pair-audit">
-          <div class="grow" style="min-width:0" id="ps-pair-txt">Paired with 1st cutoff</div>
-          <button type="button" class="link" style="padding:2px 4px;font-size:11.5px;flex:none" onclick="jumpPairedFirstCutoff()">Inspect ›</button>
+          <div class="grow" style="min-width:0" id="ps-pair-txt">Linked with 1st pay period</div>
+          <button type="button" class="link" style="padding:2px 6px;font-size:12.5px;flex:none" onclick="jumpPairedFirstCutoff()">View ›</button>
         </div>
 
-        <p class="ps-group">Earnings</p>
-        <div class="ps-row"><span class="k">Basic regular pay</span><span class="v" id="ps-basic">₱0.00</span></div>
-        <div class="ps-row"><span class="k">Night differential</span><span class="v pos-nd" id="ps-nd">₱0.00</span></div>
-        <div class="ps-row"><span class="k">Overtime pay</span><span class="v pos-ot" id="ps-ot">₱0.00</span></div>
+        <p class="ps-group">You earned</p>
+        <div class="ps-row"><span class="k">Regular pay</span><span class="v" id="ps-basic">₱0.00</span></div>
+        <div class="ps-row" id="ps-nd-row"><span class="k">Night pay (10 PM–6 AM)</span><span class="v pos-nd" id="ps-nd">₱0.00</span></div>
+        <div class="ps-row" id="ps-ot-row"><span class="k">Overtime pay</span><span class="v pos-ot" id="ps-ot">₱0.00</span></div>
         <div class="ps-row hidden" id="ps-prem-row"><span class="k">Holiday &amp; rest-day premium</span><span class="v pos-ot" id="ps-prem">₱0.00</span></div>
         <div class="ps-row hidden" id="ps-holpay-row"><span class="k">Holiday pay (not worked)</span><span class="v pos-ok" id="ps-holpay">+₱0.00</span></div>
-        <div class="ps-row hidden" id="ps-retro-row"><span class="k">Retro pay / backpay</span><span class="v pos-ok" id="ps-retro">+₱0.00</span></div>
-        <div class="ps-row hidden" id="ps-allow-row"><span class="k">Allowances &amp; add-ons</span><span class="v pos-ok" id="ps-allow">+₱0.00</span></div>
-        <div class="ps-row total"><span class="k">Gross earnings</span><span class="v" id="ps-gross">₱0.00</span></div>
+        <div class="ps-row hidden" id="ps-retro-row"><span class="k">Back pay / retro</span><span class="v pos-ok" id="ps-retro">+₱0.00</span></div>
+        <div class="ps-row hidden" id="ps-allow-row"><span class="k">Allowances &amp; bonus</span><span class="v pos-ok" id="ps-allow">+₱0.00</span></div>
+        <div class="ps-row total"><span class="k">Total earned</span><span class="v" id="ps-gross">₱0.00</span></div>
 
-        <p class="ps-group" style="margin-top:16px">Deductions</p>
+        <p class="ps-group" style="margin-top:16px">Taken out</p>
         <div class="ps-row"><span class="k">SSS<span class="ps-basis hidden" id="ps-sss-tag"></span></span><span class="v neg" id="ps-sss">₱0.00</span></div>
         <div class="ps-row"><span class="k">PhilHealth<span class="ps-basis hidden" id="ps-ph-tag"></span></span><span class="v neg" id="ps-ph">₱0.00</span></div>
         <div class="ps-row"><span class="k">Pag-IBIG<span class="ps-basis hidden" id="ps-pi-tag"></span></span><span class="v neg" id="ps-pi">₱0.00</span></div>
-        <div class="ps-row"><span class="k">Withholding tax</span><span class="v neg" id="ps-tax">₱0.00</span></div>
-        <div class="ps-row"><span class="k">Other / cash advance</span><span class="v neg" id="ps-oth">₱0.00</span></div>
-        <div class="ps-row total"><span class="k">Total deductions</span><span class="v neg" id="ps-tot-ded">−₱0.00</span></div>
+        <div class="ps-row" id="ps-tax-row"><span class="k">Income tax</span><span class="v neg" id="ps-tax">₱0.00</span></div>
+        <div class="ps-row" id="ps-oth-row"><span class="k">Cash advance / other</span><span class="v neg" id="ps-oth">₱0.00</span></div>
+        <div class="ps-row total"><span class="k">Total taken out</span><span class="v neg" id="ps-tot-ded">−₱0.00</span></div>
 
-        <div class="ps-net"><div><p class="eyebrow" style="color:var(--accent-text);opacity:.8">Net take-home</p><p class="ps-net-sub num hidden" id="ps-net-recon"></p></div><span class="v num" id="ps-net">₱0.00</span></div>
+        <div class="ps-net"><div><p class="eyebrow" style="color:var(--accent-text);opacity:.85">Take-home pay</p><p class="ps-net-sub num hidden" id="ps-net-recon"></p></div><span class="v num" id="ps-net">₱0.00</span></div>
         <p class="note hidden" id="ps-gig-note" style="margin-top:10px"></p>
       </div>
 
@@ -518,86 +518,92 @@ if(window.AndroidBridge){
         <div id="recon-msg" class="recon-msg hidden"></div>
       </div>
 
-      <div class="card" id="ded-adj-card">
-        <div class="card-h" style="margin-bottom:12px">
-          <div><p class="card-t">Cutoff adjustments</p><p class="card-s" id="ded-adj-sub">Retro pay, allowances &amp; overrides for this cutoff</p></div>
-          <button type="button" class="btn ghost sm press" style="min-height:30px;padding:0 10px;font-size:11.5px" onclick="openBulkRateSheet()">Fix rate</button>
-        </div>
-        <div class="stack" style="gap:10px">
-          <div class="row between"><div><label class="k" for="in-holpay" style="font-weight:600;display:block">Holiday pay (not worked)</label><span class="card-s">Regular holidays you didn’t work</span></div><label class="money-field" style="width:144px"><span class="pos-ok">+₱</span><input id="in-holpay" type="number" inputmode="decimal" min="0" step="any" placeholder="0" oninput="saveCutoffExtras()"></label></div>
-          <p class="note hidden" id="holpay-hint" style="margin:-4px 0 0"></p>
-          <div class="row between"><div><label class="k" for="in-retro" style="font-weight:600;display:block">Retro pay / backpay</label><span class="card-s">Back pay for a past cutoff</span></div><label class="money-field" style="width:144px"><span class="pos-ok">+₱</span><input id="in-retro" type="number" inputmode="decimal" min="0" step="any" placeholder="0" oninput="saveCutoffExtras()"></label></div>
-          <div class="row between"><div><label class="k" for="in-allow" style="font-weight:600;display:block">Allowances / add-ons</label><span class="card-s">Meal, transpo, bonus</span></div><label class="money-field" style="width:144px"><span class="pos-ok">+₱</span><input id="in-allow" type="number" inputmode="decimal" min="0" step="any" placeholder="0" oninput="saveCutoffExtras()"></label></div>
-          <div class="row between"><div><label class="k" for="in-oth" style="font-weight:600;display:block">Other / cash advance</label></div><label class="money-field" style="width:144px"><span>₱</span><input id="in-oth" type="number" inputmode="decimal" min="0" step="any" placeholder="0" oninput="saveCutoffExtras()"></label></div>
-        </div>
-        <div class="divider"></div>
-        <div class="row between" style="margin-bottom:10px">
-          <span class="eyebrow">Statutory deductions</span>
-          <button type="button" class="link" style="padding:0;font-size:11.5px" onclick="openSettingsGroup('payroll')">All rules in Settings ›</button>
-        </div>
-        <div class="seg" id="ded-mode"><button type="button" data-m="auto" onclick="setDedMode(true)">Auto-estimate</button><button type="button" data-m="manual" onclick="setDedMode(false)">Manual</button></div>
-        <div id="ded-auto" class="stack" style="margin-top:12px">
-          <p class="note" id="stat-note">Uses 2026–2027 PH rules: SSS 5% MSC (₱250 min), PhilHealth 2.5% (₱250 min), Pag-IBIG 2% of Basic Pay (max ₱200/mo).</p>
-          <details class="fold">
-            <summary><span class="k" style="font-size:12.5px;font-weight:600;color:var(--t2)">Quick statutory options</span><svg class="ic xs"><use href="#i-d"/></svg></summary>
-            <div class="body stack" style="gap:10px">
-              <div><label class="lbl" for="stat-mode">When to deduct SSS &amp; PhilHealth</label>
-                <select id="stat-mode" class="field" onchange="setStatOpt()"><option value="first">1st cutoff only (Pag-IBIG every cutoff)</option><option value="split">Split across each cutoff</option><option value="last">2nd cutoff only (Pag-IBIG every cutoff)</option></select></div>
-              <div class="row between"><div><label class="k" for="stat-min" style="font-weight:600;font-size:13px;display:block">Min cutoff pay for SSS/PH</label><span class="card-s">0 = always deduct</span></div><label class="money-field" style="width:124px"><span>₱</span><input id="stat-min" type="number" inputmode="decimal" min="0" step="100" placeholder="2000" oninput="setStatOpt()"></label></div>
-              <label class="setting" style="min-height:36px;border:0;padding:0;margin:0"><span class="k" style="font-size:13px">Minimum wage earner (no tax)</span><span class="switch"><input type="checkbox" id="stat-mwe" onchange="setStatOpt()"><i></i></span></label>
-            </div>
-          </details>
-        </div>
-        <div id="ded-manual" class="stack hidden" style="margin-top:12px;gap:10px">
-          <div class="row between"><label class="k" for="in-sss" style="font-weight:600">SSS</label><label class="money-field" style="width:144px"><span>₱</span><input id="in-sss" type="number" inputmode="decimal" min="0" step="any" oninput="saveManual()"></label></div>
-          <div class="row between"><label class="k" for="in-ph" style="font-weight:600">PhilHealth</label><label class="money-field" style="width:144px"><span>₱</span><input id="in-ph" type="number" inputmode="decimal" min="0" step="any" oninput="saveManual()"></label></div>
-          <div class="row between"><label class="k" for="in-pi" style="font-weight:600">Pag-IBIG</label><label class="money-field" style="width:144px"><span>₱</span><input id="in-pi" type="number" inputmode="decimal" min="0" step="any" oninput="saveManual()"></label></div>
-          <div class="row between"><label class="k" for="in-tax" style="font-weight:600">Withholding tax</label><label class="money-field" style="width:144px"><span>₱</span><input id="in-tax" type="number" inputmode="decimal" min="0" step="any" oninput="saveManual()"></label></div>
-          <button type="button" class="btn soft sm press" onclick="fillFromEstimate()">Fill from estimate</button>
-        </div>
-      </div>
-
-      <details class="card fold" id="t13" open>
+      <details class="ps-fold" id="ded-adj-card">
         <summary>
-          <div><p class="card-t">Smart 13th-month calculator</p><p class="card-s num" id="t13-sub">Earned so far this year</p></div>
+          <div class="grow" style="min-width:0"><p class="card-t">Add extras or edit deductions</p><p class="card-s" id="ded-adj-sub">Holiday pay, back pay, bonus, cash advance</p></div>
+          <div class="row" style="gap:8px"><span class="chip mute num hidden" id="ded-adj-chip"></span><svg class="ic sm sg-chev"><use href="#i-d"/></svg></div>
+        </summary>
+        <div class="ps-fold-body">
+          <div class="row between">
+            <span class="eyebrow">This pay period</span>
+            <button type="button" class="btn ghost sm press" style="min-height:36px;padding:0 12px;font-size:12.5px" onclick="openBulkRateSheet()">Change pay rate</button>
+          </div>
+          <div class="stack" style="gap:10px">
+            <div class="row between"><div><label class="k" for="in-holpay" style="font-weight:600;display:block">Holiday pay (not worked)</label><span class="card-s">Paid regular holidays off</span></div><label class="money-field" style="width:144px"><span class="pos-ok">+₱</span><input id="in-holpay" type="number" inputmode="decimal" min="0" step="any" placeholder="0" oninput="saveCutoffExtras()"></label></div>
+            <p class="note hidden" id="holpay-hint" style="margin:-4px 0 0"></p>
+            <div class="row between"><div><label class="k" for="in-retro" style="font-weight:600;display:block">Back pay / retro</label><span class="card-s">Pay adjustment from earlier</span></div><label class="money-field" style="width:144px"><span class="pos-ok">+₱</span><input id="in-retro" type="number" inputmode="decimal" min="0" step="any" placeholder="0" oninput="saveCutoffExtras()"></label></div>
+            <div class="row between"><div><label class="k" for="in-allow" style="font-weight:600;display:block">Allowances &amp; bonus</label><span class="card-s">Meal, fare, bonus</span></div><label class="money-field" style="width:144px"><span class="pos-ok">+₱</span><input id="in-allow" type="number" inputmode="decimal" min="0" step="any" placeholder="0" oninput="saveCutoffExtras()"></label></div>
+            <div class="row between"><div><label class="k" for="in-oth" style="font-weight:600;display:block">Cash advance / other</label><span class="card-s">Taken out of this pay</span></div><label class="money-field" style="width:144px"><span>₱</span><input id="in-oth" type="number" inputmode="decimal" min="0" step="any" placeholder="0" oninput="saveCutoffExtras()"></label></div>
+          </div>
+          <div class="divider"></div>
+          <div class="row between">
+            <span class="eyebrow">Government deductions</span>
+            <button type="button" class="link" style="padding:0" onclick="openSettingsGroup('payroll')">All rules ›</button>
+          </div>
+          <div class="seg" id="ded-mode"><button type="button" data-m="auto" onclick="setDedMode(true)">Automatic</button><button type="button" data-m="manual" onclick="setDedMode(false)">Type manually</button></div>
+          <div id="ded-auto" class="stack">
+            <p class="note" id="stat-note">Uses current PH rates for SSS, PhilHealth, Pag-IBIG, and income tax.</p>
+            <details class="fold">
+              <summary><span class="k" style="font-size:13px;font-weight:600;color:var(--t2)">Quick deduction options</span><svg class="ic xs"><use href="#i-d"/></svg></summary>
+              <div class="body stack" style="gap:10px">
+                <div><label class="lbl" for="stat-mode">When SSS &amp; PhilHealth are taken out</label>
+                  <select id="stat-mode" class="field" onchange="setStatOpt()"><option value="first">1st pay period (2nd adjusts)</option><option value="split">Half each pay period</option><option value="last">2nd pay period only</option></select></div>
+                <div class="row between"><div><label class="k" for="stat-min" style="font-weight:600;font-size:13.5px;display:block">Skip SSS/PhilHealth below</label><span class="card-s">0 = always compute</span></div><label class="money-field" style="width:128px"><span>₱</span><input id="stat-min" type="number" inputmode="decimal" min="0" step="100" placeholder="2000" oninput="setStatOpt()"></label></div>
+                <label class="setting" style="min-height:44px;border:0;padding:0;margin:0"><span class="k" style="font-size:13.5px">Minimum wage (no income tax)</span><span class="switch"><input type="checkbox" id="stat-mwe" onchange="setStatOpt()"><i></i></span></label>
+              </div>
+            </details>
+          </div>
+          <div id="ded-manual" class="stack hidden" style="gap:10px">
+            <div class="row between"><label class="k" for="in-sss" style="font-weight:600">SSS</label><label class="money-field" style="width:144px"><span>₱</span><input id="in-sss" type="number" inputmode="decimal" min="0" step="any" oninput="saveManual()"></label></div>
+            <div class="row between"><label class="k" for="in-ph" style="font-weight:600">PhilHealth</label><label class="money-field" style="width:144px"><span>₱</span><input id="in-ph" type="number" inputmode="decimal" min="0" step="any" oninput="saveManual()"></label></div>
+            <div class="row between"><label class="k" for="in-pi" style="font-weight:600">Pag-IBIG</label><label class="money-field" style="width:144px"><span>₱</span><input id="in-pi" type="number" inputmode="decimal" min="0" step="any" oninput="saveManual()"></label></div>
+            <div class="row between"><label class="k" for="in-tax" style="font-weight:600">Income tax</label><label class="money-field" style="width:144px"><span>₱</span><input id="in-tax" type="number" inputmode="decimal" min="0" step="any" oninput="saveManual()"></label></div>
+            <button type="button" class="btn soft sm press" onclick="fillFromEstimate()">Fill automatically</button>
+          </div>
+        </div>
+      </details>
+
+      <details class="card fold" id="t13">
+        <summary>
+          <div><p class="card-t">13th-month pay</p><p class="card-s num" id="t13-sub">Earned so far this year</p></div>
           <div class="row" style="gap:6px"><span class="chip ok num" id="t13-tax-chip">Tax-free</span><svg class="ic"><use href="#i-d"/></svg></div>
         </summary>
         <div class="body stack" style="gap:11px">
           <div class="seg" id="t13-mode">
-            <button type="button" data-tm="auto" class="on" onclick="setT13Mode('auto')">Logged YTD</button>
-            <button type="button" data-tm="ytd" onclick="setT13Mode('ytd')">Payslip YTD</button>
-            <button type="button" data-tm="custom" onclick="setT13Mode('custom')">Planner</button>
+            <button type="button" data-tm="auto" class="on" onclick="setT13Mode('auto')">From shifts</button>
+            <button type="button" data-tm="ytd" onclick="setT13Mode('ytd')">From payslip</button>
+            <button type="button" data-tm="custom" onclick="setT13Mode('custom')">Estimate</button>
           </div>
 
           <div class="t13-hero">
-            <div><p class="eyebrow" id="t13-hero-lbl">Estimated 13th-month</p><p class="card-s num" id="t13-hero-sub">YTD Basic ÷ 12</p></div>
+            <div><p class="eyebrow" id="t13-hero-lbl">Estimated 13th-month</p><p class="card-s num" id="t13-hero-sub">Total basic pay ÷ 12</p></div>
             <b class="num" id="t13-ytd">₱0.00</b>
           </div>
 
           <div id="t13-p-auto" class="stack" style="gap:8px">
             <div class="t13-stat">
-              <div class="t13-box"><span>Logged YTD Basic</span><b class="num" id="t13-logged-basic">₱0.00</b></div>
-              <div class="t13-box"><span>Projected Year-End</span><b class="num pos-ok" id="t13-pace-proj">₱0.00</b></div>
+              <div class="t13-box"><span>Basic pay logged</span><b class="num" id="t13-logged-basic">₱0.00</b></div>
+              <div class="t13-box"><span>Year-end estimate</span><b class="num pos-ok" id="t13-pace-proj">₱0.00</b></div>
             </div>
-            <p class="note num" id="t13-pace-note">Automatically tracks regular basic pay across all cutoffs in this year.</p>
+            <p class="note num" id="t13-pace-note">Adds up your regular pay across all shifts this year.</p>
           </div>
 
           <div id="t13-p-ytd" class="stack hidden" style="gap:10px">
             <div class="grid2">
               <div>
-                <label class="lbl" for="t13-base-amt">Payslip YTD Basic</label>
+                <label class="lbl" for="t13-base-amt">Total basic on payslip</label>
                 <label class="money-field"><span>₱</span><input id="t13-base-amt" type="number" inputmode="decimal" min="0" step="any" placeholder="e.g. 35431.64" oninput="saveT13Ytd()"></label>
               </div>
               <div>
-                <label class="lbl" for="t13-base-date">As of date (optional)</label>
+                <label class="lbl" for="t13-base-date">Payslip date (optional)</label>
                 <input id="t13-base-date" type="date" class="field" onchange="saveT13Ytd()">
               </div>
             </div>
             <div class="t13-stat">
-              <div class="t13-box"><span>Added after date</span><b class="num" id="t13-after-basic">+₱0.00</b></div>
-              <div class="t13-box"><span>Combined YTD Basic</span><b class="num" id="t13-comb-basic">₱0.00</b></div>
+              <div class="t13-box"><span>Shifts added after</span><b class="num" id="t13-after-basic">+₱0.00</b></div>
+              <div class="t13-box"><span>Total basic pay</span><b class="num" id="t13-comb-basic">₱0.00</b></div>
             </div>
-            <p class="note num" id="t13-ytd-note">Enter the YTD BASIC from your latest printed payslip — SweldoPulse auto-adds any shifts logged after that date and divides by 12.</p>
+            <p class="note num" id="t13-ytd-note">Type the year-to-date basic pay from your latest payslip — newer shifts are added automatically.</p>
           </div>
 
           <div id="t13-p-custom" class="stack hidden" style="gap:10px">
@@ -606,10 +612,10 @@ if(window.AndroidBridge){
               <div><label class="lbl" for="t13-rate">Rate (₱/hr)</label><input id="t13-rate" class="field num" type="number" inputmode="decimal" min="0" step="0.01" placeholder="73.75" oninput="calc13()"></div>
               <div><label class="lbl" for="t13-mo">Months</label><select class="field" id="t13-mo" onchange="calc13()"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12" selected>12</option></select></div>
             </div>
-            <div class="row between"><span class="sub">Projected 13th-month</span><b class="num pos-ok" id="t13-res">₱0.00</b></div>
+            <div class="row between"><span class="sub">Estimated 13th-month</span><b class="num pos-ok" id="t13-res">₱0.00</b></div>
           </div>
 
-          <p class="note" id="t13-tax-note">PH NIRC (TRAIN): 13th-month pay &amp; other bonuses up to ₱90,000/year are 100% tax-exempt.</p>
+          <p class="note" id="t13-tax-note">13th-month pay up to ₱90,000 a year is 100% tax-free.</p>
         </div>
       </details>
       </div>
@@ -623,7 +629,7 @@ if(window.AndroidBridge){
           <div class="hdr-logo" style="width:40px;height:40px;display:block"><svg viewBox="0 0 64 64" role="img" aria-label="SweldoPulse" style="width:100%;height:100%;display:block"><rect width="64" height="64" rx="16" fill="url(#spTile)"/><rect width="64" height="64" rx="16" fill="url(#spGloss)"/><path pathLength="1" d="M32 13A19 19 0 1 1 31.99 13" fill="none" stroke="url(#spGold)" stroke-width="4.4" stroke-linecap="round"/><path pathLength="1" d="M7 34H22L27 22L33 46L38 34H57" fill="none" stroke="#0B0F1E" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path pathLength="1" d="M7 34H22L27 22L33 46L38 34H57" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="57" cy="34" r="2.8" fill="#F5A524"/></svg></div>
           <div style="min-width:0">
             <p class="set-hero-t" id="set-hero-title">Main job · ₱73.75/hr</p>
-            <p class="set-hero-s num" id="set-hero-sub">1–15 / 16–end · Crew · PH 2026–2027</p>
+            <p class="set-hero-s num" id="set-hero-sub">1–15 / 16–end · No income tax</p>
           </div>
         </div>
         <span class="chip mute num" id="set-region-chip">Region IV-A</span>
@@ -645,7 +651,7 @@ if(window.AndroidBridge){
         <details class="set-group" id="sg-payroll" data-scat="payroll" open>
           <summary id="set-payroll-card">
             <span class="sg-ic"><svg class="ic sm"><use href="#i-brief"/></svg></span>
-            <div class="grow" style="min-width:0"><p class="card-t">Pay &amp; deductions</p><p class="card-s num" id="sg-payroll-sum">₱73.75/hr · 1–15 / 16–end · MWE</p></div>
+            <div class="grow" style="min-width:0"><p class="card-t">Pay &amp; deductions</p><p class="card-s num" id="sg-payroll-sum">₱73.75/hr · 1–15 / 16–end</p></div>
             <svg class="ic sm sg-chev"><use href="#i-d"/></svg>
           </summary>
           <div class="sg-body">
@@ -827,7 +833,7 @@ if(window.AndroidBridge){
           <div class="sg-body">
             <p class="set-subhead">Card style</p>
             <div class="seg" id="theme-seg"><button type="button" data-m="system" onclick="setThemeMode('system',this)">System</button><button type="button" data-m="light" onclick="setThemeMode('light',this)">Light</button><button type="button" data-m="dark" onclick="setThemeMode('dark',this)">Dark</button><button type="button" data-m="amoled" onclick="setThemeMode('amoled',this)">Black</button></div>
-            <div class="seg" id="card-style-seg"><button type="button" data-cs="surface" onclick="setCardStyle('surface')">Surface</button><button type="button" data-cs="obsidian" onclick="setCardStyle('obsidian')">Obsidian</button><button type="button" data-cs="tinted" onclick="setCardStyle('tinted')">Tinted</button></div>
+            <div class="seg" id="card-style-seg"><button type="button" data-cs="surface" onclick="setCardStyle('surface')">Clean</button><button type="button" data-cs="obsidian" onclick="setCardStyle('obsidian')">Dark card</button><button type="button" data-cs="tinted" onclick="setCardStyle('tinted')">Colored</button></div>
             <p class="lbl" style="margin:2px 0 -4px">Dark accents</p>
             <div class="sw-row"><button type="button" class="theme-sw" data-theme="mono" onclick="setAccent('mono')" aria-label="Monochrome" title="Monochrome (Black &amp; White)" style="background:linear-gradient(135deg,#0F172A 50%,#F8FAFC 50%);color:#0F172A"></button><button type="button" class="theme-sw" data-theme="midnight" onclick="setAccent('midnight')" aria-label="Midnight" title="Midnight" style="background:#1E3A8A;color:#1E3A8A"></button><button type="button" class="theme-sw" data-theme="forest" onclick="setAccent('forest')" aria-label="Forest" title="Forest" style="background:#166534;color:#166534"></button><button type="button" class="theme-sw" data-theme="graphite" onclick="setAccent('graphite')" aria-label="Graphite" title="Graphite" style="background:#1F2937;color:#1F2937"></button><button type="button" class="theme-sw" data-theme="wine" onclick="setAccent('wine')" aria-label="Wine" title="Wine" style="background:#881337;color:#881337"></button><button type="button" class="theme-sw" data-theme="teal" onclick="setAccent('teal')" aria-label="Deep teal" title="Deep teal" style="background:#115E59;color:#115E59"></button><button type="button" class="theme-sw" data-theme="plum" onclick="setAccent('plum')" aria-label="Plum" title="Plum" style="background:#581C87;color:#581C87"></button></div>
             <p class="lbl" style="margin:2px 0 -4px">Bright accents</p>
@@ -846,7 +852,7 @@ if(window.AndroidBridge){
               <div><p class="k" style="font-size:13px">Celebrations</p><p class="d">Confetti when you hit a goal</p></div>
               <span class="switch"><input type="checkbox" aria-label="Celebrations" id="set-fx" onchange="toggleCelebrationFx()"><i></i></span>
             </div>
-            <div class="lottie-box">
+            <div class="lottie-box hidden">
               <div class="lottie-stage" id="lottie-preview"></div>
               <div class="grow" style="min-width:0">
                 <p style="font-size:12.5px;font-weight:700" id="lottie-name">Pulse Checkmark (Built-in)</p>
@@ -888,9 +894,9 @@ if(window.AndroidBridge){
             <svg class="ic sm sg-chev"><use href="#i-d"/></svg>
           </summary>
           <div class="sg-body" style="padding-top:12px">
-            <p class="card-s num" id="idb-status" style="color:var(--ok);margin:0">IndexedDB storage ready</p>
+            <p class="card-s" id="idb-status" style="color:var(--ok);margin:0">Saved safely on this phone</p>
             <div class="grid2"><button type="button" class="btn primary press" onclick="openBackup('export')"><svg class="ic sm"><use href="#i-down"/></svg>Back up</button><button type="button" class="btn ghost press" onclick="openBackup('restore')"><svg class="ic sm"><use href="#i-up"/></svg>Restore</button></div>
-            <button type="button" class="btn soft sm block press" onclick="openBackup('csv')">Export shifts &amp; gigs as CSV</button>
+            <button type="button" class="btn soft sm block press" onclick="openBackup('csv')">Export spreadsheet (Excel / CSV)</button>
             <div class="divider" style="margin:2px 0"></div>
             <div class="setting" style="min-height:38px;border:0;padding:0;margin:0"><div><p class="k" style="font-size:13.5px">Auto-backup</p><p class="d" id="autobk-sub">Once a day, on this phone</p></div><span class="switch"><input type="checkbox" id="autobk-on" onchange="toggleAutoBackup()" aria-label="Daily auto-backup"><i></i></span></div>
             <div class="setting hidden" id="pubbk-row" style="min-height:38px;border:0;padding:0;margin:0"><div><p class="k" style="font-size:13.5px">Copy in Documents (encrypted)</p><p class="d">Kept even if you uninstall</p></div><span class="switch"><input type="checkbox" id="pubbk-on" onchange="togglePublicBackup()" aria-label="Encrypted copy in Documents"><i></i></span></div>
@@ -907,10 +913,10 @@ if(window.AndroidBridge){
         </details>
 
         <!-- 6. APP & UPDATES -->
-        <details class="set-group" id="sg-updates" data-scat="data" open>
+        <details class="set-group" id="sg-updates" data-scat="data">
           <summary>
             <span class="sg-ic"><svg class="ic sm"><use href="#i-sliders"/></svg></span>
-            <div class="grow" style="min-width:0"><p class="card-t">App &amp; updates</p><p class="card-s num" id="ver-label">Version 2.14.0</p></div>
+            <div class="grow" style="min-width:0"><p class="card-t">App &amp; updates</p><p class="card-s num" id="ver-label">Version 3.0.0</p></div>
             <span class="chip mute" id="upd-badge">Ready</span>
           </summary>
           <div class="sg-body" style="padding-top:12px">
@@ -925,10 +931,9 @@ if(window.AndroidBridge){
             <div class="grid2" id="about-row" style="gap:8px"><button type="button" class="btn primary sm press hidden" id="install-btn" style="grid-column:1/-1" onclick="installApp()">Install app</button><button type="button" class="btn soft sm press hidden" id="apk-btn" style="grid-column:1/-1" onclick="getApk()">Download Android app (APK)</button><button type="button" class="btn soft sm press" onclick="shareApp()">Share app</button><button type="button" class="btn soft sm press" onclick="reportProblem()">Report a problem</button><button type="button" class="btn ghost sm press" onclick="openSheet('privacy-sheet')">Privacy</button><button type="button" class="btn ghost sm press hidden" id="support-btn" onclick="openSupport()">Support ☕</button></div>
             <div class="setting" style="min-height:40px"><div><p class="k" style="font-size:13px">Auto-download updates</p></div><span class="switch"><input type="checkbox" id="upd-auto-dl" aria-label="Auto-download updates" onchange="saveUpdOpts()"><i></i></span></div>
             <div class="setting" id="upd-wifi-row" style="min-height:40px"><div><p class="k" style="font-size:13px">Wi-Fi only</p></div><span class="switch"><input type="checkbox" id="upd-wifi-only" aria-label="Wi-Fi only" onchange="saveUpdOpts()"><i></i></span></div>
-            <details class="fold" style="padding-top:10px;border-top:1px solid var(--line)"><summary><span class="k" style="font-weight:600;font-size:13px">Help</span><svg class="ic sm"><use href="#i-d"/></svg></summary>
-              <div class="body stack" style="gap:10px"><div><label class="lbl" for="upd-repo">Update source (GitHub owner/name)</label><input id="upd-repo" class="field" style="font-weight:500" autocapitalize="off" autocorrect="off" spellcheck="false" onchange="saveRepo(this.value)"></div>
-              
-              <div class="grid2"><button type="button" class="btn ghost sm press" onclick="startTour(false)">Replay tour</button><button type="button" class="btn ghost sm press" onclick="showWhatsNew()">What's new</button></div></div></details>
+            <div class="grid2"><button type="button" class="btn ghost sm press" onclick="startTour(false)">Quick tour</button><button type="button" class="btn ghost sm press" onclick="showWhatsNew()">What's new</button></div>
+            <details class="fold" style="padding-top:10px;border-top:1px solid var(--line)"><summary><span class="k" style="font-weight:600;font-size:13px;color:var(--t2)">Advanced</span><svg class="ic sm"><use href="#i-d"/></svg></summary>
+              <div class="body stack" style="gap:10px"><div><label class="lbl" for="upd-repo">Custom update source</label><input id="upd-repo" class="field" style="font-weight:500" autocapitalize="off" autocorrect="off" spellcheck="false" onchange="saveRepo(this.value)"></div></div></details>
           </div>
         </details>
 
@@ -960,39 +965,47 @@ if(window.AndroidBridge){
     <div id="m-shift-form" class="stack" style="gap:14px">
       <div class="presets" id="m-presets"></div>
       <div class="grid2">
-        <div><div class="row between" style="margin-bottom:6px"><label class="lbl" for="m-date" style="margin:0">Date</label></div><input type="date" id="m-date" class="field" onchange="onDateChange()"></div>
+        <div>
+          <div class="row between" style="margin-bottom:6px">
+            <label class="lbl" for="m-date" style="margin:0">Date</label>
+            <div class="qdate-row">
+              <button type="button" class="qdate-btn press" id="m-qd-today" onclick="setQuickShiftDate(0)">Today</button>
+              <button type="button" class="qdate-btn press" id="m-qd-yest" onclick="setQuickShiftDate(-1)">Yest.</button>
+            </div>
+          </div>
+          <input type="date" id="m-date" class="field" onchange="onDateChange()">
+        </div>
         <div><label class="lbl" for="m-mult">Day type</label><select id="m-mult" class="field" onchange="updatePreview()"><option value="1.00">Regular day</option><option value="1.30r">Rest day · 130%</option><option value="1.30">Special · 130%</option><option value="1.50">Special + rest · 150%</option><option value="2.00">Holiday · 200%</option><option value="2.60">Holiday + rest · 260%</option><option value="3.00">2 holidays · 300%</option><option value="3.90">2 holidays + rest · 390%</option></select></div>
       </div>
+      <div id="m-holiday" class="hol-banner hidden" role="status" aria-live="polite"></div>
       <div>
         <div class="row between" style="margin-bottom:6px">
           <span class="lbl" style="margin:0">Shift hours</span>
-          <button type="button" class="time-mode-pill press" id="m-tmode-btn" onclick="toggleExactTimeMode()">Exact min</button>
+          <button type="button" class="time-mode-pill press" id="m-tmode-btn" onclick="toggleExactTimeMode()">Exact time</button>
         </div>
         <div class="grid2" id="m-time-sel">
-          <div><label class="lbl" for="m-start" style="font-size:11px">Start</label><select id="m-start" class="field" onchange="syncExactFromSel();updatePreview()"></select></div>
-          <div><label class="lbl" for="m-end" style="font-size:11px">End <span id="m-next" class="hidden" style="color:var(--accent-text)">· next day</span></label><select id="m-end" class="field" onchange="syncExactFromSel();updatePreview()"></select></div>
+          <div><label class="lbl" for="m-start">Start</label><select id="m-start" class="field" onchange="syncExactFromSel();updatePreview()"></select></div>
+          <div><label class="lbl" for="m-end">End <span id="m-next" class="hidden" style="color:var(--accent-text)">· next day</span></label><select id="m-end" class="field" onchange="syncExactFromSel();updatePreview()"></select></div>
         </div>
         <div class="grid2 hidden" id="m-time-exact">
-          <div><label class="lbl" for="m-start-ex" style="font-size:11px">Exact start</label><input type="time" id="m-start-ex" class="field num" step="60" oninput="updatePreview()"></div>
-          <div><label class="lbl" for="m-end-ex" style="font-size:11px">Exact end <span id="m-next-ex" class="hidden" style="color:var(--accent-text)">· next day</span></label><input type="time" id="m-end-ex" class="field num" step="60" oninput="updatePreview()"></div>
+          <div><label class="lbl" for="m-start-ex">Exact start</label><input type="time" id="m-start-ex" class="field num" step="60" oninput="updatePreview()"></div>
+          <div><label class="lbl" for="m-end-ex">Exact end <span id="m-next-ex" class="hidden" style="color:var(--accent-text)">· next day</span></label><input type="time" id="m-end-ex" class="field num" step="60" oninput="updatePreview()"></div>
         </div>
       </div>
       <div class="grid2">
         <div><label class="lbl">Unpaid break</label><div class="seg" id="m-break"><button type="button" data-b="0" onclick="setBreak(0)">None</button><button type="button" data-b="30" onclick="setBreak(30)">30m</button><button type="button" data-b="60" onclick="setBreak(60)">1h</button></div></div>
         <div><label class="lbl">Status</label><div class="seg" id="m-status"><button type="button" data-s="worked" onclick="setShiftStatus('worked')">Worked</button><button type="button" data-s="scheduled" onclick="setShiftStatus('scheduled')">Plan</button><button type="button" data-s="cancelled" onclick="setShiftStatus('cancelled')">Off</button></div></div>
       </div>
-      <div id="m-holiday" class="chip ok hidden" style="height:auto;padding:7px 12px;white-space:normal"></div>
       <div class="hidden" id="m-job-wrap"><label class="lbl" for="m-job">Workplace</label><select id="m-job" class="field" onchange="onShiftJobSelect()"></select></div>
-      <div><div class="row between" style="margin-bottom:6px"><label class="lbl" for="m-note" style="margin:0">Label (optional)</label><button type="button" class="link" style="padding:0;font-size:12px" onclick="pinCurrentPreset()">+ Pin preset</button></div><input id="m-note" class="field" style="font-weight:500" placeholder="e.g. Morning, Site A" autocomplete="off" oninput="syncStationHighlight()"><div class="st-chips" id="m-stations"></div></div>
       <details class="adv-group" id="m-more">
-        <summary><div class="grow"><b>Late, undertime, break time</b><small>Optional</small></div><svg class="ic sm sg-chev"><use href="#i-d"/></svg></summary>
+        <summary><div class="grow"><b>More options</b><small>Note, pin preset, late, left early, break time</small></div><svg class="ic sm sg-chev"><use href="#i-d"/></svg></summary>
         <div class="adv-body">
+          <div><div class="row between" style="margin-bottom:6px"><label class="lbl" for="m-note" style="margin:0">Note or station (optional)</label><button type="button" class="link" style="padding:0" onclick="pinCurrentPreset()">+ Save preset</button></div><input id="m-note" class="field" style="font-weight:500" placeholder="e.g. Morning, Grill, Site A" autocomplete="off" oninput="syncStationHighlight()"><div class="st-chips" id="m-stations"></div></div>
           <div class="grid2">
-            <div><label class="lbl" for="m-late">Came in late</label><label class="money-field" style="min-height:42px"><input id="m-late" type="number" inputmode="numeric" min="0" max="240" placeholder="0" oninput="updatePreview()"><span>min</span></label></div>
-            <div><label class="lbl" for="m-early">Left early</label><label class="money-field" style="min-height:42px"><input id="m-early" type="number" inputmode="numeric" min="0" max="600" placeholder="0" oninput="updatePreview()"><span>min</span></label></div>
+            <div><label class="lbl" for="m-late">Came in late</label><label class="money-field"><input id="m-late" type="number" inputmode="numeric" min="0" max="240" placeholder="0" oninput="updatePreview()"><span>min</span></label></div>
+            <div><label class="lbl" for="m-early">Left early</label><label class="money-field"><input id="m-early" type="number" inputmode="numeric" min="0" max="600" placeholder="0" oninput="updatePreview()"><span>min</span></label></div>
           </div>
           <div id="m-brk-start-wrap" class="hidden"><label class="lbl" for="m-brk-start">Break starts at <span class="lbl-hint">blank = middle of shift</span></label><input type="time" id="m-brk-start" class="field num" step="60" oninput="updatePreview()"></div>
-          
         </div>
       </details>
       <div class="hidden" id="m-rate-box"><div class="row between"><label class="lbl" for="m-rate" style="margin:0">Shift hourly rate override</label><button type="button" class="link" style="padding:0;font-size:12px" onclick="resetShiftRate()">Use default</button></div><label class="money-field" style="margin-top:6px"><span>₱</span><input id="m-rate" type="number" inputmode="decimal" step="0.01" min="0" oninput="updatePreview()"><span>/hr</span></label></div>
@@ -1287,7 +1300,7 @@ if(window.AndroidBridge){
 
 <div id="whatsnew-sheet" class="scrim" onclick="if(event.target===this)closeSheet('whatsnew-sheet')">
   <div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>
-    <div class="sheet-h"><div><h2 class="sheet-t">What's new in <span id="wn-ver">2.14.0</span></h2><p class="card-s" id="wn-sub">Easier to start</p></div><button type="button" class="icon-btn press" onclick="closeSheet('whatsnew-sheet')" aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button></div>
+    <div class="sheet-h"><div><h2 class="sheet-t">What's new in <span id="wn-ver">3.0.0</span></h2><p class="card-s" id="wn-sub">Easier to start</p></div><button type="button" class="icon-btn press" onclick="closeSheet('whatsnew-sheet')" aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button></div>
     <div class="stack" id="wn-list" style="gap:11px;font-size:13.5px"></div>
     <div class="grid2" style="margin-top:16px">
       <button type="button" class="btn soft press" onclick="closeSheet('whatsnew-sheet');setTimeout(()=>startTour(),180)">Quick tour</button>
