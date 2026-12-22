@@ -671,6 +671,8 @@ test('Release pipeline: PRs build native APK/IPA, only versioned tags publish re
   assert.ok(iosJob.includes("github.event_name == 'pull_request'"), 'iOS IPA build runs on PRs');
   assert.ok(releaseJob.includes("if: startsWith(github.ref, 'refs/tags/')"), 'release is tag-only');
   assert.ok(wf.includes('GITHUB_EVENT_NAME') && wf.includes('pull_request'), 'PR signing does not enforce the production certificate pin');
+  assert.ok(wf.includes('CI: "${{ github.event_name'), 'CI expression is quoted safely inside the YAML flow mapping');
+  assert.ok(iosJob.includes("github.event_name == 'pull_request'") && iosJob.includes("github.event_name == 'push'"), 'iOS build runs for PR and overhaul-branch pushes');
   const dl = fs.readFileSync(path.join(ROOT, 'download.html'), 'utf8');
   const vc = JSON.parse(fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8'));
   assert.ok(dl.includes("tag === expected"), 'download page requires release tag to match version.json');
