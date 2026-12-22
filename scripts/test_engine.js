@@ -639,10 +639,10 @@ test('v2.14.0 iOS & Dual Download: native iOS project, dual workflow, download p
 
 test('iOS notification scheduling: minute parameter does not shadow Swift.min', () => {
   const swift = fs.readFileSync(path.join(ROOT, 'ios/SweldoPulse/ViewController.swift'), 'utf8');
-  assert.ok(/private func scheduleDaily\\(enabled: Bool, hour: Int, minute: Int\\)/.test(swift));
-  assert.ok(/private func scheduleDues\\(enabled: Bool, hour: Int, minute: Int, json: String\\)/.test(swift));
+  assert.ok(/private func scheduleDaily\(enabled: Bool, hour: Int, minute: Int\)/.test(swift));
+  assert.ok(/private func scheduleDues\(enabled: Bool, hour: Int, minute: Int, json: String\)/.test(swift));
   assert.ok(swift.includes('dc.minute = max(0, Swift.min(59, minute))'));
-  assert.ok(!/dc\\.minute = max\\(0, min\\(59, min\\)\\)/.test(swift));
+  assert.ok(!/dc\.minute = max\(0, min\(59, min\)\)/.test(swift));
 });
 
 console.log(`\nAll ${passed} SweldoPulse QA tests finished.`);
