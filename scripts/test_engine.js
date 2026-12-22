@@ -659,5 +659,25 @@ test('iOS notification scheduling: minute parameter does not shadow Swift.min', 
   assert.ok(!/dc\.minute = max\(0, min\(59, min\)\)/.test(swift));
 });
 
+test('Release pipeline: PRs build native APK/IPA, only versioned tags publish releases', () => {
+  const wf = fs.readFileSync(path.join(ROOT, '.github/workflows/build-apk.yml'), 'utf8');
+  const apkJob = wf.slice(wf.indexOf('  apk:'), wf.indexOf('  ios:'));
+  const iosJob = wf.slice(wf.indexOf('  ios:'), wf.indexOf('  release:'));
+  const releaseJob = wf.slice(wf.indexOf('  release:'));
+  assert.ok(apkJob.includes("github.event_name == 'pull_request'"), 'APK build runs on PRs');
+  assert.ok(iosJob.includes("github.event_name == 'pull_request'"), 'iOS IPA build runs on PRs');
+  assert.ok(releaseJob.includes("if: startsWith(github.ref, 'refs/tags/')"), 'release is tag-only');
+  assert.ok(wf.includes('GITHUB_EVENT_NAME') && wf.includes('pull_request'), 'PR signing does not enforce the production certificate pin');
+});
+test('Web security headers: HSTS, opener/resource isolation and legacy policy disabled', () => {
+  const v = JSON.parse(fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8'));
+  const h = v.headers.find(x => x.source === '/(.*)').headers;
+  const get = key => (h.find(x => x.key.toLowerCase() === key.toLowerCase()) || {}).value;
+  assert.ok(get('Strict-Transport-Security').includes('max-age=63072000'));
+  assert.strictEqual(get('Cross-Origin-Opener-Policy'), 'same-origin');
+  assert.strictEqual(get('Cross-Origin-Resource-Policy'), 'same-origin');
+  assert.strictEqual(get('X-Permitted-Cross-Domain-Policies'), 'none');
+});
+
 console.log(`\nAll ${passed} SweldoPulse QA tests finished.`);
 if (process.exitCode) process.exit(process.exitCode);
