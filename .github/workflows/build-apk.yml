@@ -2,7 +2,7 @@ name: Build Android APK & iOS IPA
 on:
   workflow_dispatch: {}
   push:
-    branches: [main]
+    branches: [main, work/suweldopulse-quality-overhaul]
     tags: ['v*']
   pull_request:
     branches: [main]
@@ -30,7 +30,7 @@ jobs:
   apk:
     name: Build & Sign Android APK (API 36)
     needs: test
-    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
+    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/work/suweldopulse-quality-overhaul')
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -49,12 +49,17 @@ jobs:
           yes | "$SDKMAN" --sdk_root="$SDK" --licenses >/dev/null || true
           "$SDKMAN" --sdk_root="$SDK" "platforms;android-36" "build-tools;36.0.0"
       - name: Restore signing key
+        if: github.event_name != 'pull_request' && github.ref != 'refs/heads/work/suweldopulse-quality-overhaul'
         env: { KS_B64: "${{ secrets.KEYSTORE_B64 }}" }
         run: |
           test -n "$KS_B64" || { echo "::error::Secret KEYSTORE_B64 is missing."; exit 1; }
           mkdir -p signing && printf '%s' "$KS_B64" | tr -d '\r\n ' | base64 -d > signing/sweldopulse.jks
       - name: Build APK
-        env: { KEYSTORE_PASS: "${{ secrets.KEYSTORE_PASS }}", CI: "true" }
+        env:
+          KEYSTORE: "${{ (github.event_name == 'pull_request' || github.ref == 'refs/heads/work/suweldopulse-quality-overhaul') && 'signing/ci-ephemeral.jks' || 'signing/sweldopulse.jks' }}"
+          KEY_ALIAS: "${{ (github.event_name == 'pull_request' || github.ref == 'refs/heads/work/suweldopulse-quality-overhaul') && 'sweldopulse-ci' || 'sweldo' }}"
+          KEYSTORE_PASS: "${{ (github.event_name == 'pull_request' || github.ref == 'refs/heads/work/suweldopulse-quality-overhaul') && 'sweldopulse-ci' || secrets.KEYSTORE_PASS }}"
+          CI: "${{ github.event_name != 'pull_request' && github.ref != 'refs/heads/work/suweldopulse-quality-overhaul' }}"
         run: chmod +x ./scripts/build_apk.sh && ./scripts/build_apk.sh
       - name: Locate & verify APK
         id: apk
@@ -67,9 +72,28 @@ jobs:
           APKSIGNER=$(ls -d "$ANDROID_HOME/build-tools"/*/apksigner | sort -V | tail -n 1)
           FP=$("$APKSIGNER" verify --print-certs "SweldoPulse-v$VER.apk" | grep -i -m1 'SHA-256 digest:' | awk -F': ' '{print $2}' | tr '[:lower:]' '[:upper:]' | tr -d '[:space:]')
           test -n "$FP"
-          if [ -n "$EXPECTED_CERT_SHA256" ]; then
+          if [ "${GITHUB_EVENT_NAME}" != "pull_request" ] && [ "${GITHUB_REF}" != "refs/heads/work/suweldopulse-quality-overhaul" ] && [ -n "$EXPECTED_CERT_SHA256" ]; then
             test "$(printf '%s' "$FP" | tr -d ':[:space:]')" = "$(printf '%s' "$EXPECTED_CERT_SHA256" | tr '[:lower:]' '[:upper:]' | tr -d ':[:space:]')"
           fi
+      - name: Android emulator launch smoke test
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          script: |
+            VER=$(python3 -c "import json;print(json.load(open('version.json'))['version'])")
+            adb install -r "SweldoPulse-v$VER.apk"
+            adb shell am start -n com.kakashimoto14.sweldopulse/.MainActivity
+            sleep 8
+            adb shell pidof com.kakashimoto14.sweldopulse
+            LOG=$(adb logcat -d -s AndroidRuntime:E)
+            echo "$LOG"
+            if echo "$LOG" | grep -q "Process: com.kakashimoto14.sweldopulse"; then
+              echo "SweldoPulse crashed during emulator launch" >&2
+              exit 1
+            fi
       - uses: actions/upload-artifact@v4
         with:
           name: SweldoPulse-apk
@@ -80,7 +104,7 @@ jobs:
   ios:
     name: Build iOS IPA (Unsigned for Sideload)
     needs: test
-    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
+    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/work/suweldopulse-quality-overhaul')
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4

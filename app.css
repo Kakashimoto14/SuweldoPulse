@@ -747,3 +747,41 @@ html:not(.dark):not(.card-obsidian):not(.card-tinted) .w-delta.warn{color:#A84F0
 @supports (-webkit-touch-callout: none){
   .field,.money-field input,.io-note-in{font-size:16px}
 }
+
+/* ---------- v2.15 Quality Pass: consistent touch targets & final-pay clarity ---------- */
+.btn.sm{min-height:38px}
+.icon-btn{width:40px;height:40px}
+.field,.money-field{min-height:44px}
+#final-pay .body{padding-top:12px}
+#final-pay .body>.note{line-height:1.5}
+#final-pay .body .row{gap:12px;min-height:36px}
+#final-pay .body .row .k{font-size:12.5px}
+#final-pay #fp-net{font-size:19px;letter-spacing:-.025em}
+a[aria-disabled="true"]{opacity:.72}
+a[aria-disabled="true"]:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+@media (pointer:coarse){
+  .btn.sm{min-height:42px}
+  .icon-btn{width:42px;height:42px}
+  .seg button{min-height:38px}
+}
+
+/* ---------- Cross-screen interaction QA: keyboard, switch control & motion preferences ---------- */
+@media (pointer:coarse){
+  .link,.fchip,.set-tabs .fchip,.job-bar .fchip{min-height:40px}
+  .seg button{min-height:40px}
+  .setting{min-height:48px}
+}
+@media (hover:hover) and (pointer:fine){
+  .card{transition:border-color .16s ease,box-shadow .16s ease}
+  .card:focus-within{border-color:var(--accent-soft-border)}
+  .btn:not(:disabled):hover{filter:brightness(.985)}
+  .icon-btn:hover{border-color:var(--accent-soft-border);color:var(--accent-text)}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{
+    scroll-behavior:auto!important;
+    animation-duration:.01ms!important;
+    animation-iteration-count:1!important;
+    transition-duration:.01ms!important;
+  }
+}

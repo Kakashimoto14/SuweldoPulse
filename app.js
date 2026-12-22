@@ -63,21 +63,20 @@ const ACCENTS = {
 };
 
 /* ================= 2026 DOLE PH Wage Presets & Work Situation Profiles ================= */
+// NWPC current NCR-28 rates (effective 26 Sep 2026). NCR-27's Jan 2027 tranche remains under litigation and is not a payable rate.
 const PH_WAGE_PRESETS = {
-  ncr_2027_nonagri: { rate: 97.50, daily: 780, chip: 'NCR 2027' },
-  ncr_2027_retail: { rate: 92.88, daily: 743, chip: 'NCR 2027' },
-  ncr_nonagri: { rate: 94.38, daily: 755, chip: 'NCR 2026' },
-  ncr_retail: { rate: 89.75, daily: 718, chip: 'NCR 2026' },
-  '80.63': { rate: 80.63, daily: 645, chip: 'Region IV-A' },
+  ncr_nonagri: { rate: 94.375, daily: 755, chip: 'NCR-28' },
+  ncr_retail: { rate: 89.75, daily: 718, chip: 'NCR-28' },
+  '80.63': { rate: 80.625, daily: 645, chip: 'Region IV-A' },
   '73.75': { rate: 73.75, daily: 590, chip: 'Region IV-A' },
   '68.75': { rate: 68.75, daily: 550, chip: 'Region IV-A' },
   r3_nonagri: { rate: 75.00, daily: 600, chip: 'Region III' },
   r6_nonagri: { rate: 73.75, daily: 590, chip: 'Region VI' },
   r7_classa: { rate: 72.75, daily: 582, chip: 'Region VII' },
-  r1_nonagri: { rate: 68.13, daily: 545, chip: 'Region I' },
+  r1_nonagri: { rate: 68.125, daily: 545, chip: 'Region I' },
   r11_nonagri: { rate: 67.50, daily: 540, chip: 'Region XI' },
   r2_nonagri: { rate: 66.25, daily: 530, chip: 'Region II' },
-  r12_2027: { rate: 62.63, daily: 501, chip: 'Region XII' },
+  r12_2027: { rate: 62.625, daily: 501, chip: 'Region XII' },
   r5_nonagri: { rate: 60.00, daily: 480, chip: 'Region V' }
 };
 const WORK_PROFILES = {
@@ -120,6 +119,14 @@ function loadState() {
   const stored = readStoredJSON(SETTINGS_KEY);
   const raw = stored.raw, parsed = (stored.val && typeof stored.val === 'object' && !Array.isArray(stored.val)) ? stored.val : null;
   if (parsed) { delete parsed.__proto__; settings = { ...settings, ...parsed }; }
+  // NCR-27's Jan 2027 tranche remains under litigation; migrate only users who explicitly selected that preset.
+  let migratedNcr27 = false;
+  if (settings.calabarzonArea === 'ncr_2027_nonagri') {
+    settings.calabarzonArea = 'ncr_nonagri'; settings.hourlyRate = PH_WAGE_PRESETS.ncr_nonagri.rate; migratedNcr27 = true;
+  } else if (settings.calabarzonArea === 'ncr_2027_retail') {
+    settings.calabarzonArea = 'ncr_retail'; settings.hourlyRate = PH_WAGE_PRESETS.ncr_retail.rate; migratedNcr27 = true;
+  }
+  if (migratedNcr27) { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) {} }
   if (!settings.themeMode) settings.themeMode = raw ? (settings.darkMode ? 'dark' : 'light') : 'system';
   if (settings.autoDeduct === null || settings.autoDeduct === undefined) settings.autoDeduct = !(raw && (settings.sss + settings.philhealth + settings.pagibig + settings.tax) > 0);
   if (!settings.last || !settings.last.start) settings.last = { start: '16:00', end: '22:00', brk: 0 };
@@ -2134,6 +2141,31 @@ function computeSmart13th(yr) {
     baseAmt, baseDate, afterBasic, combinedBasic, earnedCombined: r2(combinedBasic / 12)
   };
 }
+function calcFinalPayEstimate({ unpaidWages = 0, thirteenth = 0, leaveCash = 0, otherPay = 0, deductions = 0 } = {}) {
+  const amount = v => {
+    const n = Number(v);
+    return Number.isFinite(n) ? r2(Math.max(0, n)) : 0;
+  };
+  const earnings = r2(amount(unpaidWages) + amount(thirteenth) + amount(leaveCash) + amount(otherPay));
+  const totalDeductions = amount(deductions);
+  return { earnings, deductions: totalDeductions, net: r2(earnings - totalDeductions) };
+}
+function calcFinalPay() {
+  const read = id => Math.max(0, Number.parseFloat($(id)?.value) || 0);
+  const result = calcFinalPayEstimate({
+    unpaidWages: read('fp-wages'),
+    thirteenth: read('fp-13th'),
+    leaveCash: read('fp-leave'),
+    otherPay: read('fp-other'),
+    deductions: read('fp-ded')
+  });
+  setText($('fp-gross'), peso(result.earnings));
+  setText($('fp-deductions'), '−' + peso(result.deductions));
+  setText($('fp-net'), peso(result.net));
+  $('fp-net').classList.toggle('neg', result.net < 0);
+  $('fp-net').classList.toggle('pos-ok', result.net >= 0);
+  return result;
+}
 function setT13Mode(m) {
   ui.t13Mode = ['auto', 'ytd', 'custom'].includes(m) ? m : 'auto';
   $$('#t13-mode button').forEach(b => b.classList.toggle('on', b.dataset.tm === ui.t13Mode));
@@ -3643,7 +3675,7 @@ function openInstallHelp() {
   show('ih-inapp', inapp); show('ih-ios', ios && !inapp); show('ih-other', !ios && !inapp); show('ih-apk', !ios);
   openSheet('install-sheet');
 }
-const ipaDirectUrl = () => `https://github.com/${repoName()}/releases/latest/download/SweldoPulse.ipa`;
+const ipaDirectUrl = () => { const base = APP_LINKS.site || (isWebHost() ? location.origin : ''); return base ? `${base}/ios` : `https://github.com/${repoName()}/releases`; };
 function getApk() { openLink(apkDirectUrl()); toast('Downloading… Open the file when done.'); }
 function getIpa() { openLink(ipaDirectUrl()); toast('Downloading SweldoPulse.ipa… Open in SideStore or AltStore.'); }
 async function copyAppLink() { const ok = await copyText(appShareUrl()); toast(ok ? 'Link copied. Paste it in Chrome or Safari.' : appShareUrl()); }

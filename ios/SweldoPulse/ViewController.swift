@@ -140,9 +140,9 @@ final class ViewController: UIViewController, WKScriptMessageHandler, WKNavigati
         case "sendTestNotification":
             postNotif(id: "sp_test", title: "SweldoPulse alerts active", body: "Shift reminders, due alerts, and planned-shift nudges are ready on iOS.", tab: "budget-dues")
         case "scheduleReminder":
-            scheduleDaily(enabled: (b["enabled"] as? Bool) ?? false, hour: (b["hour"] as? Int) ?? 22, min: (b["min"] as? Int) ?? 0)
+            scheduleDaily(enabled: (b["enabled"] as? Bool) ?? false, hour: (b["hour"] as? Int) ?? 22, minute: (b["min"] as? Int) ?? 0)
         case "scheduleDueItems":
-            scheduleDues(enabled: (b["enabled"] as? Bool) ?? false, hour: (b["hour"] as? Int) ?? 9, min: (b["min"] as? Int) ?? 0, json: (b["itemsJson"] as? String) ?? "[]")
+            scheduleDues(enabled: (b["enabled"] as? Bool) ?? false, hour: (b["hour"] as? Int) ?? 9, minute: (b["min"] as? Int) ?? 0, json: (b["itemsJson"] as? String) ?? "[]")
         case "schedulePlannedList":
             schedulePlans(enabled: (b["enabled"] as? Bool) ?? false, json: (b["shiftsJson"] as? String) ?? "[]")
         default: break
@@ -172,16 +172,16 @@ final class ViewController: UIViewController, WKScriptMessageHandler, WKNavigati
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: c, trigger: UNTimeIntervalNotificationTrigger(timeInterval: 1, repeats: false)))
     }
 
-    private func scheduleDaily(enabled: Bool, hour: Int, min: Int) {
+    private func scheduleDaily(enabled: Bool, hour: Int, minute: Int) {
         let ctr = UNUserNotificationCenter.current()
         ctr.removePendingNotificationRequests(withIdentifiers: ["sp_daily_shift"])
         guard enabled else { return }
-        var dc = DateComponents(); dc.hour = max(0, min(23, hour)); dc.minute = max(0, min(59, min))
+        var dc = DateComponents(); dc.hour = max(0, min(23, hour)); dc.minute = max(0, Swift.min(59, minute))
         let c = UNMutableNotificationContent(); c.title = "SweldoPulse — log your shift"; c.body = "Finished your duty? Tap to log your hours."; c.sound = .default; c.userInfo = ["tab": "log-shift"]
         ctr.add(UNNotificationRequest(identifier: "sp_daily_shift", content: c, trigger: UNCalendarNotificationTrigger(dateMatching: dc, repeats: true)))
     }
 
-    private func scheduleDues(enabled: Bool, hour: Int, min: Int, json: String) {
+    private func scheduleDues(enabled: Bool, hour: Int, minute: Int, json: String) {
         let ctr = UNUserNotificationCenter.current()
         ctr.getPendingNotificationRequests { reqs in
             let ids = reqs.map(\.identifier).filter { $0.hasPrefix("sp_due_") }
@@ -191,7 +191,7 @@ final class ViewController: UIViewController, WKScriptMessageHandler, WKNavigati
             let cal = Calendar.current
             for (i, item) in arr.prefix(15).enumerated() {
                 guard let ds = item["dueDate"] as? String, let d = fmt.date(from: ds) else { continue }
-                var dc = cal.dateComponents([.year, .month, .day], from: d); dc.hour = max(0, min(23, hour)); dc.minute = max(0, min(59, min))
+                var dc = cal.dateComponents([.year, .month, .day], from: d); dc.hour = max(0, min(23, hour)); dc.minute = max(0, Swift.min(59, minute))
                 guard let fire = cal.date(from: dc), fire > Date() else { continue }
                 let c = UNMutableNotificationContent(); c.title = "\((item["name"] as? String) ?? "Due item") — Due today"
                 c.body = String(format: "₱%.2f due today. Tap to review.", (item["amount"] as? Double) ?? 0); c.sound = .default; c.userInfo = ["tab": "budget-dues"]
@@ -236,7 +236,22 @@ final class ViewController: UIViewController, WKScriptMessageHandler, WKNavigati
     private static func canEval(_ p: LAPolicy) -> Bool { var e: NSError?; return LAContext().canEvaluatePolicy(p, error: &e) }
     private static func autoBkURL() -> URL? { FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first?.appendingPathComponent("SweldoPulse-auto-backup.json") }
     private static func readAutoBackupSync() -> String { guard let u = autoBkURL(), let d = try? Data(contentsOf: u) else { return "" }; return String(data: d, encoding: .utf8) ?? "" }
-    private static func writeAutoBackupSync(_ s: String) { if let u = autoBkURL() { try? Data(s.utf8).write(to: u, options: .atomic) } }
+    private static func writeAutoBackupSync(_ s: String) {
+        guard let u = autoBkURL(), !s.isEmpty, s.utf8.count <= 20 * 1024 * 1024 else { return }
+        do {
+            try Data(s.utf8).write(to: u, options: .atomic)
+            try FileManager.default.setAttributes(
+                [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
+                ofItemAtPath: u.path
+            )
+            var values = URLResourceValues()
+            values.isExcludedFromBackup = true
+            var protectedURL = u
+            try protectedURL.setResourceValues(values)
+        } catch {
+            // Keep the last valid atomic backup; never replace it with a partial write.
+        }
+    }
     private static func deleteAutoBackupSync() { if let u = autoBkURL() { try? FileManager.default.removeItem(at: u) } }
     private static func parseHex(_ hex: String) -> UIColor? {
         let c = hex.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "#", with: "")

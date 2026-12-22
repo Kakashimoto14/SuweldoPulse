@@ -105,7 +105,7 @@ const api = vm.runInContext(`({
   setShifts: arr => { shifts = arr; dv++; _idx = null; _pdc.clear(); },
   setSettings: patch => { Object.assign(settings, patch); dv++; _pm.clear(); _pdc.clear(); },
   setJobFilter, lockCutoffSnapshot,
-  calcPay, totals, ndOverlapMin, holidayFor, nextDayMultFor, periodOf, periodData,
+  calcPay, calcFinalPayEstimate, totals, ndOverlapMin, holidayFor, nextDayMultFor, periodOf, periodData,
   shiftsIn, estimateStatutory, computeSmart13th, parseScheduleText, resolveTimeRange, semver, sanitizeRestoredSettings,
   recalcDay, getShifts: () => shifts, periodFromKey, normalizeCompactTimes, easterSunday, holyWeekFor, ndOptionValue,
   unworkedRegularHolidays, suggestedHolidayPay, normalizeExpenses, readStoredJSON, dayTypeName, baseHolidayFor
@@ -207,8 +207,13 @@ test('holidayFor: 2027 & 2029 Good Friday & Pre-Holiday 1.3x toggle', () => {
 });
 
 // 9. PH 2026-2027 NWPC/DOLE Wage Presets
-test('PH_WAGE_PRESETS: NCR 2027, CALABARZON WO IVA-23, Ilocos, Bicol, SOCCSKSARGEN present', () => {
-  assert.strictEqual(api.PH_WAGE_PRESETS.ncr_2027_nonagri.rate, 97.50);
+test('PH_WAGE_PRESETS: current NCR-28, CALABARZON WO IVA-23, Ilocos, Bicol, SOCCSKSARGEN present', () => {
+  assert.strictEqual(api.PH_WAGE_PRESETS.ncr_nonagri.daily, 755);
+  assert.strictEqual(api.PH_WAGE_PRESETS.ncr_nonagri.rate, 94.375, '₱755 / 8 hours keeps exact hourly precision');
+  Object.entries(api.PH_WAGE_PRESETS).forEach(([key, p]) => assert.ok(Math.abs(p.rate * 8 - p.daily) < 0.001, key + ' hourly rate must reproduce its daily wage'));
+  assert.strictEqual(api.PH_WAGE_PRESETS.ncr_retail.daily, 718);
+  assert.strictEqual(api.PH_WAGE_PRESETS.ncr_2027_nonagri, undefined);
+  assert.ok(appCode.includes("settings.calabarzonArea === 'ncr_2027_nonagri'") && appCode.includes("settings.hourlyRate = PH_WAGE_PRESETS.ncr_nonagri.rate"), 'saved users of the withdrawn NCR-27 preset migrate to NCR-28');
   assert.strictEqual(api.PH_WAGE_PRESETS['80.63'].daily, 645);
   assert.strictEqual(api.PH_WAGE_PRESETS['73.75'].daily, 590);
   assert.strictEqual(api.PH_WAGE_PRESETS.r1_nonagri.daily, 545);
@@ -280,6 +285,18 @@ test('computeSmart13th: Payslip YTD baseline auto-adds shifts after As-Of date &
   assert.strictEqual(s.afterBasic, 737.50); // Nov 10 excluded (<= asOf), Nov 30 excluded (holiday 2.0x in Crew mode!)
   assert.strictEqual(s.combinedBasic, 36169.14);
   assert.strictEqual(s.earnedCombined, 3014.10); // 36169.14 / 12 = 3014.095 -> 3014.10
+});
+
+// Final pay estimator keeps payable components separate and clamps invalid/negative inputs.
+test('Final pay estimate: sums unpaid wages, 13th-month, convertible leave and other pay, then deductions', () => {
+  const r = api.calcFinalPayEstimate({ unpaidWages: 1250.25, thirteenth: 875.50, leaveCash: 600, otherPay: 125, deductions: 300.75 });
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(r)), { earnings: 2850.75, deductions: 300.75, net: 2550.00 });
+  const safe = api.calcFinalPayEstimate({ unpaidWages: -10, thirteenth: 'bad', leaveCash: 100.005, deductions: -5 });
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(safe)), { earnings: 100.01, deductions: 0, net: 100.01 });
+  const over = api.calcFinalPayEstimate({ unpaidWages: 50, deductions: 75 });
+  assert.strictEqual(over.net, -25);
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  ['fp-wages', 'fp-13th', 'fp-leave', 'fp-other', 'fp-ded', 'fp-net'].forEach(id => assert.ok(html.includes('id="' + id + '"'), id));
 });
 
 // 14. semi25 (11-25 / 26-10) statutory month aggregation includes prior-month days 26-31
@@ -528,7 +545,7 @@ test('Install & sharing: one-tap install, direct APK link, link preview', () => 
   // Updater must keep picking the versioned APK even though releases also carry SweldoPulse.apk.
   assert.ok(appCode.includes("apks.find(a => /-v?\\d/i.test(a.name)) || apks[0]"));
   const red = (vj.redirects || []).find(r => r.source === '/android');
-  assert.ok(red && /releases\/latest\/download\/SweldoPulse\.apk$/.test(red.destination));
+  assert.ok(red && red.destination === '/download.html?platform=android');
   assert.ok(wf.includes('cp "SweldoPulse-v$VER.apk" SweldoPulse.apk') && /files: \|[\s\S]*SweldoPulse\.apk/.test(wf));
   // Social preview: absolute image URL that exists in the repo.
   const og = (html.match(/property="og:image" content="([^"]+)"/) || [])[1] || '';
@@ -600,6 +617,8 @@ test('Accessibility (WCAG 2.2 AA): readable colors, labelled controls, no nested
   }
   // No request for the optional QR on startup (clean console); checked when Settings opens.
   assert.ok(!/initWebStats\(\);[^\n]*probeSupportQr\(\)/.test(appCode) && /if \(v === 'settings'\) probeSupportQr\(\)/.test(appCode));
+  assert.ok(css.includes('@media (prefers-reduced-motion:reduce)'), 'reduced-motion preference is respected across all screens');
+  assert.ok(css.includes('@media (pointer:coarse)'), 'coarse-pointer controls receive larger touch targets');
 });
 
 test('Quick tour: short, plain steps that end on Settings', () => {
@@ -630,11 +649,56 @@ test('v2.14.0 iOS & Dual Download: native iOS project, dual workflow, download p
   assert.ok(sw.includes('ignoreSearch: true') && sw.includes("caches.match('./index.html')"));
   assert.ok(html.includes('apple-mobile-web-app-status-bar-style'));
   assert.ok(css.includes('-webkit-touch-callout: none') && css.includes('font-size:16px'));
-  assert.ok(dl.includes('/android') && dl.includes('/ios') && dl.includes('#install-ios'));
+  assert.ok(dl.includes('id="android-download"') && dl.includes('id="ios-download"') && dl.includes('#install-ios'));
   assert.ok((vc.redirects || []).some(r => r.source === '/ios'));
   assert.ok((vc.redirects || []).some(r => r.source === '/download'));
   assert.ok(appCode.includes('newer && hasNativeUpdater() && rel && rel.apkUrl'));
   assert.ok(appCode.includes("idbPut('sp_rev_' + key, rev)"));
+});
+
+test('iOS notification scheduling: minute parameter does not shadow Swift.min', () => {
+  const swift = fs.readFileSync(path.join(ROOT, 'ios/SweldoPulse/ViewController.swift'), 'utf8');
+  assert.ok(/private func scheduleDaily\(enabled: Bool, hour: Int, minute: Int\)/.test(swift));
+  assert.ok(/private func scheduleDues\(enabled: Bool, hour: Int, minute: Int, json: String\)/.test(swift));
+  assert.strictEqual((swift.match(/dc\.minute = max\(0, Swift\.min\(59, minute\)\)/g) || []).length, 2, 'both daily and due reminders clamp minute without shadowing Swift.min');
+  assert.ok(swift.includes('scheduleDaily(enabled: (b["enabled"] as? Bool) ?? false, hour: (b["hour"] as? Int) ?? 22, minute: (b["min"] as? Int) ?? 0)'), 'daily reminder call uses the renamed Swift argument label');
+  assert.ok(swift.includes('scheduleDues(enabled: (b["enabled"] as? Bool) ?? false, hour: (b["hour"] as? Int) ?? 9, minute: (b["min"] as? Int) ?? 0, json:'), 'due reminder call uses the renamed Swift argument label');
+  assert.ok(!/dc\.minute = max\(0, min\(59, min\)\)/.test(swift));
+  assert.ok(swift.includes('s.utf8.count <= 20 * 1024 * 1024'), 'iOS private backup rejects oversized payloads');
+  assert.ok(swift.includes('FileProtectionType.completeUntilFirstUserAuthentication'), 'iOS private backup uses file protection');
+  assert.ok(swift.includes('values.isExcludedFromBackup = true'), 'private app backup is excluded from device cloud backup');
+});
+
+test('Release pipeline: PRs build native APK/IPA, only versioned tags publish releases', () => {
+  const wf = fs.readFileSync(path.join(ROOT, '.github/workflows/build-apk.yml'), 'utf8');
+  const apkJob = wf.slice(wf.indexOf('  apk:'), wf.indexOf('  ios:'));
+  const iosJob = wf.slice(wf.indexOf('  ios:'), wf.indexOf('  release:'));
+  const releaseJob = wf.slice(wf.indexOf('  release:'));
+  assert.ok(apkJob.includes("github.event_name == 'pull_request'"), 'APK build runs on PRs');
+  assert.ok(iosJob.includes("github.event_name == 'pull_request'"), 'iOS IPA build runs on PRs');
+  assert.ok(releaseJob.includes("if: startsWith(github.ref, 'refs/tags/')"), 'release is tag-only');
+  assert.ok(wf.includes('GITHUB_EVENT_NAME') && wf.includes('pull_request'), 'PR signing does not enforce the production certificate pin');
+  assert.ok(wf.includes('CI: "${{ github.event_name'), 'CI expression is quoted safely inside the YAML flow mapping');
+  const apkBuild = fs.readFileSync(path.join(ROOT, 'scripts/build_apk.sh'), 'utf8');
+  assert.ok(wf.includes('signing/ci-ephemeral.jks') && wf.includes('signing/sweldopulse.jks'), 'branch builds use a separate temporary key from production');
+  assert.ok(apkBuild.includes('mkdir -p "$(dirname "$KS")"'), 'build script creates the keystore parent directory');
+  assert.ok(wf.includes('reactivecircus/android-emulator-runner@v2') && wf.includes('adb install -r "SweldoPulse-v$VER.apk"'), 'API 36 emulator installs and launches the built APK');
+  assert.ok(iosJob.includes("github.event_name == 'pull_request'") && iosJob.includes("github.event_name == 'push'"), 'iOS build runs for PR and overhaul-branch pushes');
+  const dl = fs.readFileSync(path.join(ROOT, 'download.html'), 'utf8');
+  const vc = JSON.parse(fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8'));
+  assert.ok(dl.includes("tag === expected"), 'download page requires release tag to match version.json');
+  assert.ok(dl.includes("'SweldoPulse-v' + expected + '.' + ext"), 'download page selects exact versioned assets');
+  assert.ok((vc.redirects || []).some(x => x.source === '/android' && x.destination.includes('download.html')));
+  assert.ok((vc.redirects || []).some(x => x.source === '/ios' && x.destination.includes('download.html')));
+});
+test('Web security headers: HSTS, opener/resource isolation and legacy policy disabled', () => {
+  const v = JSON.parse(fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8'));
+  const h = v.headers.find(x => x.source === '/(.*)').headers;
+  const get = key => (h.find(x => x.key.toLowerCase() === key.toLowerCase()) || {}).value;
+  assert.ok(get('Strict-Transport-Security').includes('max-age=63072000'));
+  assert.strictEqual(get('Cross-Origin-Opener-Policy'), 'same-origin');
+  assert.strictEqual(get('Cross-Origin-Resource-Policy'), 'same-origin');
+  assert.strictEqual(get('X-Permitted-Cross-Domain-Policies'), 'none');
 });
 
 console.log(`\nAll ${passed} SweldoPulse QA tests finished.`);
