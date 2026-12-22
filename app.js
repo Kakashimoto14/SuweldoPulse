@@ -2134,6 +2134,31 @@ function computeSmart13th(yr) {
     baseAmt, baseDate, afterBasic, combinedBasic, earnedCombined: r2(combinedBasic / 12)
   };
 }
+function calcFinalPayEstimate({ unpaidWages = 0, thirteenth = 0, leaveCash = 0, otherPay = 0, deductions = 0 } = {}) {
+  const amount = v => {
+    const n = Number(v);
+    return Number.isFinite(n) ? r2(Math.max(0, n)) : 0;
+  };
+  const earnings = r2(amount(unpaidWages) + amount(thirteenth) + amount(leaveCash) + amount(otherPay));
+  const totalDeductions = amount(deductions);
+  return { earnings, deductions: totalDeductions, net: r2(earnings - totalDeductions) };
+}
+function calcFinalPay() {
+  const read = id => Math.max(0, Number.parseFloat($(id)?.value) || 0);
+  const result = calcFinalPayEstimate({
+    unpaidWages: read('fp-wages'),
+    thirteenth: read('fp-13th'),
+    leaveCash: read('fp-leave'),
+    otherPay: read('fp-other'),
+    deductions: read('fp-ded')
+  });
+  setText($('fp-gross'), peso(result.earnings));
+  setText($('fp-deductions'), '−' + peso(result.deductions));
+  setText($('fp-net'), peso(result.net));
+  $('fp-net').classList.toggle('neg', result.net < 0);
+  $('fp-net').classList.toggle('pos-ok', result.net >= 0);
+  return result;
+}
 function setT13Mode(m) {
   ui.t13Mode = ['auto', 'ytd', 'custom'].includes(m) ? m : 'auto';
   $$('#t13-mode button').forEach(b => b.classList.toggle('on', b.dataset.tm === ui.t13Mode));
