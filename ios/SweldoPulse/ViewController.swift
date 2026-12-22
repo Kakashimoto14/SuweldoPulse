@@ -192,7 +192,7 @@ final class ViewController: UIViewController, WKScriptMessageHandler, WKNavigati
         let ctr = UNUserNotificationCenter.current()
         ctr.removePendingNotificationRequests(withIdentifiers: ["sp_daily_shift"])
         guard enabled else { return }
-        var dc = DateComponents(); dc.hour = max(0, min(23, hour)); dc.minute = max(0, min(59, min))
+        var dc = DateComponents(); dc.hour = max(0, Swift.min(23, hour)); dc.minute = max(0, Swift.min(59, min))
         let c = UNMutableNotificationContent(); c.title = "SweldoPulse — log your shift"; c.body = "Finished your duty? Tap to log your hours."; c.sound = .default; c.userInfo = ["tab": "log-shift"]
         ctr.add(UNNotificationRequest(identifier: "sp_daily_shift", content: c, trigger: UNCalendarNotificationTrigger(dateMatching: dc, repeats: true)))
     }
@@ -207,7 +207,7 @@ final class ViewController: UIViewController, WKScriptMessageHandler, WKNavigati
             let cal = Calendar.current
             for (i, item) in arr.prefix(15).enumerated() {
                 guard let ds = item["dueDate"] as? String, let d = fmt.date(from: ds) else { continue }
-                var dc = cal.dateComponents([.year, .month, .day], from: d); dc.hour = max(0, min(23, hour)); dc.minute = max(0, min(59, min))
+                var dc = cal.dateComponents([.year, .month, .day], from: d); dc.hour = max(0, Swift.min(23, hour)); dc.minute = max(0, Swift.min(59, min))
                 guard let fire = cal.date(from: dc), fire > Date() else { continue }
                 let c = UNMutableNotificationContent(); c.title = "\((item["name"] as? String) ?? "Due item") — Due today"
                 c.body = String(format: "₱%.2f due today. Tap to review.", (item["amount"] as? Double) ?? 0); c.sound = .default; c.userInfo = ["tab": "budget-dues"]
