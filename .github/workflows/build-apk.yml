@@ -81,7 +81,7 @@ jobs:
   ios:
     name: Build iOS IPA (Unsigned for Sideload)
     needs: test
-    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
+    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/work/suweldopulse-quality-overhaul')
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
