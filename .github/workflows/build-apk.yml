@@ -55,7 +55,11 @@ jobs:
           test -n "$KS_B64" || { echo "::error::Secret KEYSTORE_B64 is missing."; exit 1; }
           mkdir -p signing && printf '%s' "$KS_B64" | tr -d '\r\n ' | base64 -d > signing/sweldopulse.jks
       - name: Build APK
-        env: { KEYSTORE_PASS: "${{ secrets.KEYSTORE_PASS }}", CI: "${{ github.event_name != 'pull_request' && github.ref != 'refs/heads/work/suweldopulse-quality-overhaul' }}" }
+        env:
+          KEYSTORE: "${{ (github.event_name == 'pull_request' || github.ref == 'refs/heads/work/suweldopulse-quality-overhaul') && 'signing/ci-ephemeral.jks' || 'signing/sweldopulse.jks' }}"
+          KEY_ALIAS: "${{ (github.event_name == 'pull_request' || github.ref == 'refs/heads/work/suweldopulse-quality-overhaul') && 'sweldopulse-ci' || 'sweldo' }}"
+          KEYSTORE_PASS: "${{ (github.event_name == 'pull_request' || github.ref == 'refs/heads/work/suweldopulse-quality-overhaul') && 'sweldopulse-ci' || secrets.KEYSTORE_PASS }}"
+          CI: "${{ github.event_name != 'pull_request' && github.ref != 'refs/heads/work/suweldopulse-quality-overhaul' }}"
         run: chmod +x ./scripts/build_apk.sh && ./scripts/build_apk.sh
       - name: Locate & verify APK
         id: apk
