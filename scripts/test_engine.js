@@ -641,7 +641,9 @@ test('iOS notification scheduling: minute parameter does not shadow Swift.min', 
   const swift = fs.readFileSync(path.join(ROOT, 'ios/SweldoPulse/ViewController.swift'), 'utf8');
   assert.ok(/private func scheduleDaily\(enabled: Bool, hour: Int, minute: Int\)/.test(swift));
   assert.ok(/private func scheduleDues\(enabled: Bool, hour: Int, minute: Int, json: String\)/.test(swift));
-  assert.ok(swift.includes('dc.minute = max(0, Swift.min(59, minute))'));
+  assert.ok(swift.includes('dc.minute = max(0, Swift.min(59, minute))'), 'minute is clamped without shadowing Swift.min');
+  assert.ok(swift.includes('scheduleDaily(enabled: (b["enabled"] as? Bool) ?? false, hour: (b["hour"] as? Int) ?? 22, minute: (b["min"] as? Int) ?? 0)'), 'daily reminder call uses the renamed Swift argument label');
+  assert.ok(swift.includes('scheduleDues(enabled: (b["enabled"] as? Bool) ?? false, hour: (b["hour"] as? Int) ?? 9, minute: (b["min"] as? Int) ?? 0, json:'), 'due reminder call uses the renamed Swift argument label');
   assert.ok(!/dc\.minute = max\(0, min\(59, min\)\)/.test(swift));
 });
 
