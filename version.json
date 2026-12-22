@@ -1,8 +1,8 @@
 {
-  "version": "3.0.0",
+  "version": "3.0.1",
   "apkUrl": "https://github.com/Kakashimoto14/SuweldoPulse/releases/latest",
-  "apkName": "SweldoPulse-v3.0.0.apk",
-  "ipaName": "SweldoPulse-v3.0.0.ipa",
+  "apkName": "SweldoPulse-v3.0.1.apk",
+  "ipaName": "SweldoPulse-v3.0.1.ipa",
   "apkSize": "Latest Build",
-  "notes": "SweldoPulse 3.0.0: Beginner-friendly UI/UX overhaul \u2014 plain everyday language, 44px+ touch targets, 12px+ readable type, cleaner 1-tap Shift logging with prominent Holiday alerts, receipt-style Payslip, and decluttered Settings."
+  "notes": "SweldoPulse 3.0.1: Fixes weekly deductions in months with five paydays, updates minimum wages for every region, marks Eid dates that are not official yet, and keeps the Android app open if its screen stops."
 }
