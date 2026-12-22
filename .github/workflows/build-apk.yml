@@ -75,6 +75,25 @@ jobs:
           if [ "${GITHUB_EVENT_NAME}" != "pull_request" ] && [ "${GITHUB_REF}" != "refs/heads/work/suweldopulse-quality-overhaul" ] && [ -n "$EXPECTED_CERT_SHA256" ]; then
             test "$(printf '%s' "$FP" | tr -d ':[:space:]')" = "$(printf '%s' "$EXPECTED_CERT_SHA256" | tr '[:lower:]' '[:upper:]' | tr -d ':[:space:]')"
           fi
+      - name: Android emulator launch smoke test
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          script: |
+            VER=$(python3 -c "import json;print(json.load(open('version.json'))['version'])")
+            adb install -r "SweldoPulse-v$VER.apk"
+            adb shell am start -n com.kakashimoto14.sweldopulse/.MainActivity
+            sleep 8
+            adb shell pidof com.kakashimoto14.sweldopulse
+            LOG=$(adb logcat -d -s AndroidRuntime:E)
+            echo "$LOG"
+            if echo "$LOG" | grep -q "Process: com.kakashimoto14.sweldopulse"; then
+              echo "SweldoPulse crashed during emulator launch" >&2
+              exit 1
+            fi
       - uses: actions/upload-artifact@v4
         with:
           name: SweldoPulse-apk
