@@ -138,13 +138,13 @@ summary{cursor:pointer;font-weight:600;color:var(--t1)}
         link.removeAttribute('aria-disabled');
       } else {
         link.href = 'https://github.com/Kakashimoto14/SuweldoPulse/releases';
-        link.textContent = 'View available releases (build pending)';
+        link.textContent = rel ? 'View GitHub releases' : 'Release status unavailable';
         link.setAttribute('aria-disabled', 'true');
-        link.title = 'The latest published native release does not match the app version yet. No older package will be presented as the current build.';
+        link.title = !rel ? 'Could not verify the latest published release. Check GitHub Releases directly.' : (tag === expected ? 'The matching release does not contain this exact versioned package.' : 'The latest published native release does not match the app version yet. No older package will be presented as the current build.');
       }
     }
     if (expected) {
-      document.getElementById('dl-ver').textContent = 'App v' + expected + (ready ? ' · native builds verified' : ' · native release pending');
+      document.getElementById('dl-ver').textContent = 'App v' + expected + (ready ? ' · native builds verified' : (rel ? ' · native release pending' : ' · release status unavailable'));
       attach('android-download', 'apk', 'Download Android APK');
       attach('ios-download', 'ipa', 'Download iOS IPA');
     } else {
