@@ -540,7 +540,7 @@ test('Install & sharing: one-tap install, direct APK link, link preview', () => 
   // Updater must keep picking the versioned APK even though releases also carry SweldoPulse.apk.
   assert.ok(appCode.includes("apks.find(a => /-v?\\d/i.test(a.name)) || apks[0]"));
   const red = (vj.redirects || []).find(r => r.source === '/android');
-  assert.ok(red && /releases\/latest\/download\/SweldoPulse\.apk$/.test(red.destination));
+  assert.ok(red && red.destination === '/download.html?platform=android');
   assert.ok(wf.includes('cp "SweldoPulse-v$VER.apk" SweldoPulse.apk') && /files: \|[\s\S]*SweldoPulse\.apk/.test(wf));
   // Social preview: absolute image URL that exists in the repo.
   const og = (html.match(/property="og:image" content="([^"]+)"/) || [])[1] || '';
