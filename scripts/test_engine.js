@@ -642,7 +642,7 @@ test('v2.14.0 iOS & Dual Download: native iOS project, dual workflow, download p
   assert.ok(sw.includes('ignoreSearch: true') && sw.includes("caches.match('./index.html')"));
   assert.ok(html.includes('apple-mobile-web-app-status-bar-style'));
   assert.ok(css.includes('-webkit-touch-callout: none') && css.includes('font-size:16px'));
-  assert.ok(dl.includes('/android') && dl.includes('/ios') && dl.includes('#install-ios'));
+  assert.ok(dl.includes('id="android-download"') && dl.includes('id="ios-download"') && dl.includes('#install-ios'));
   assert.ok((vc.redirects || []).some(r => r.source === '/ios'));
   assert.ok((vc.redirects || []).some(r => r.source === '/download'));
   assert.ok(appCode.includes('newer && hasNativeUpdater() && rel && rel.apkUrl'));
@@ -653,7 +653,7 @@ test('iOS notification scheduling: minute parameter does not shadow Swift.min', 
   const swift = fs.readFileSync(path.join(ROOT, 'ios/SweldoPulse/ViewController.swift'), 'utf8');
   assert.ok(/private func scheduleDaily\(enabled: Bool, hour: Int, minute: Int\)/.test(swift));
   assert.ok(/private func scheduleDues\(enabled: Bool, hour: Int, minute: Int, json: String\)/.test(swift));
-  assert.strictEqual((swift.match(/dc\\.minute = max\\(0, Swift\\.min\\(59, minute\\)\\)/g) || []).length, 2, 'both daily and due reminders clamp minute without shadowing Swift.min');
+  assert.strictEqual((swift.match(/dc\.minute = max\(0, Swift\.min\(59, minute\)\)/g) || []).length, 2, 'both daily and due reminders clamp minute without shadowing Swift.min');
   assert.ok(swift.includes('scheduleDaily(enabled: (b["enabled"] as? Bool) ?? false, hour: (b["hour"] as? Int) ?? 22, minute: (b["min"] as? Int) ?? 0)'), 'daily reminder call uses the renamed Swift argument label');
   assert.ok(swift.includes('scheduleDues(enabled: (b["enabled"] as? Bool) ?? false, hour: (b["hour"] as? Int) ?? 9, minute: (b["min"] as? Int) ?? 0, json:'), 'due reminder call uses the renamed Swift argument label');
   assert.ok(!/dc\.minute = max\(0, min\(59, min\)\)/.test(swift));
