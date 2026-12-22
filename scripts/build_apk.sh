@@ -74,7 +74,7 @@ if [ ! -s "$KS" ] && [ "${CI:-}" = "true" ]; then
   echo "ERROR: signing key missing in CI. A fresh key would NOT install over your existing app." >&2
   exit 1
 fi
-[ -s "$KS" ] || keytool -genkeypair -keystore "$KS" -alias "$ALIAS" -keyalg RSA -keysize 2048 -validity 36500 -storepass "$KPASS" -keypass "$KPASS" -dname "CN=SweldoPulse"
+[ -s "$KS" ] || { mkdir -p "$(dirname "$KS")"; keytool -genkeypair -keystore "$KS" -alias "$ALIAS" -keyalg RSA -keysize 2048 -validity 36500 -storepass "$KPASS" -keypass "$KPASS" -dname "CN=SweldoPulse"; }
 
 "$APKSIGNER" sign --ks "$KS" --ks-pass pass:"$KPASS" --key-pass pass:"$KPASS" --ks-key-alias "$ALIAS" --out "SweldoPulse-v$VER.apk" "$B/aligned.apk"
 "$APKSIGNER" verify "SweldoPulse-v$VER.apk" && echo "Built SweldoPulse-v$VER.apk (API $TARGET_API)"
