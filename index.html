@@ -878,7 +878,7 @@ if(window.AndroidBridge){
           <div class="sg-body" style="padding-top:12px">
             <div class="setting" style="border:0;padding:0;margin:0"><div><p class="k">PIN lock</p><p class="d" id="lock-status">Off</p></div>
               <div class="row" style="gap:8px"><button type="button" class="btn soft sm press" id="lock-main-btn" onclick="lockSetupFlow()">Set PIN</button><button type="button" class="btn ghost sm press hidden" id="lock-remove-btn" onclick="lockRemoveFlow()">Remove</button></div></div>
-            <div class="setting hidden" id="lock-fp-row"><div><p class="k">Fingerprint</p><p class="d" id="lock-fp-status">Off</p></div><button type="button" class="btn soft sm press" id="lock-fp-btn" onclick="toggleFingerprint()">Enable</button></div>
+            <div class="setting hidden" id="lock-fp-row"><div><p class="k" id="lock-fp-lbl">Fingerprint</p><p class="d" id="lock-fp-status">Off</p></div><button type="button" class="btn soft sm press" id="lock-fp-btn" onclick="toggleFingerprint()">Enable</button></div>
             <div class="setting hidden" id="lock-auto-row"><p class="k">Auto-lock after</p><select id="lock-auto" class="field" style="width:140px" onchange="lockSetAuto(this.value)"><option value="0">Immediately</option><option value="30">30 seconds</option><option value="60">1 minute</option><option value="300">5 minutes</option></select></div>
             <div class="setting hidden" id="lock-widget-row"><div><p class="k">Hide widget amounts</p><p class="d">Hide amounts on home-screen widgets</p></div><span class="switch"><input type="checkbox" aria-label="Hide widget amounts" id="lock-widget-mask" onchange="toggleWidgetLockMask()"><i></i></span></div>
             <div class="setting hidden" id="lock-ss-row"><div><p class="k">Allow screenshots</p><p class="d" id="lock-ss-sub">Blocked while PIN is on</p></div><span class="switch"><input type="checkbox" aria-label="Allow screenshots" id="lock-ss-toggle" onclick="return onScreenshotToggleClick(event)"><i></i></span></div>
@@ -997,10 +997,14 @@ if(window.AndroidBridge){
         <div><label class="lbl">Status</label><div class="seg" id="m-status"><button type="button" data-s="worked" onclick="setShiftStatus('worked')">Worked</button><button type="button" data-s="scheduled" onclick="setShiftStatus('scheduled')">Plan</button><button type="button" data-s="cancelled" onclick="setShiftStatus('cancelled')">Off</button></div></div>
       </div>
       <div class="hidden" id="m-job-wrap"><label class="lbl" for="m-job">Workplace</label><select id="m-job" class="field" onchange="onShiftJobSelect()"></select></div>
+      <div>
+        <div class="row between" style="margin-bottom:6px"><label class="lbl" for="m-note" style="margin:0">Shift title / station</label><button type="button" class="link" style="padding:0" onclick="pinCurrentPreset()">+ Save preset</button></div>
+        <input id="m-note" class="field" style="font-weight:500" placeholder="e.g. Grill, Lobby, Prepping" autocomplete="off" oninput="syncStationHighlight()">
+        <div class="st-chips" id="m-stations"></div>
+      </div>
       <details class="adv-group" id="m-more">
-        <summary><div class="grow"><b>More options</b><small>Note, pin preset, late, left early, break time</small></div><svg class="ic sm sg-chev"><use href="#i-d"/></svg></summary>
+        <summary><div class="grow"><b>More options</b><small>Came in late, left early, break time</small></div><svg class="ic sm sg-chev"><use href="#i-d"/></svg></summary>
         <div class="adv-body">
-          <div><div class="row between" style="margin-bottom:6px"><label class="lbl" for="m-note" style="margin:0">Note or station (optional)</label><button type="button" class="link" style="padding:0" onclick="pinCurrentPreset()">+ Save preset</button></div><input id="m-note" class="field" style="font-weight:500" placeholder="e.g. Morning, Grill, Site A" autocomplete="off" oninput="syncStationHighlight()"><div class="st-chips" id="m-stations"></div></div>
           <div class="grid2">
             <div><label class="lbl" for="m-late">Came in late</label><label class="money-field"><input id="m-late" type="number" inputmode="numeric" min="0" max="240" placeholder="0" oninput="updatePreview()"><span>min</span></label></div>
             <div><label class="lbl" for="m-early">Left early</label><label class="money-field"><input id="m-early" type="number" inputmode="numeric" min="0" max="600" placeholder="0" oninput="updatePreview()"><span>min</span></label></div>

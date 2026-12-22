@@ -209,10 +209,11 @@ const isShiftActive = s => shiftStatusOf(s) !== 'cancelled';
 let dv = 0, _idx = null, _idxV = -1, _gidx = null, _gidxV = -1, _eidx = null, _eidxV = -1; const _pdc = new Map();
 let _psT = 0;
 let _quotaWarnAt = 0;
+let _lastRev = 0;
 function safeSetItem(key, val) {
-  const rev = String(Date.now());
-  idbPut(key, val);
-  idbPut('sp_rev_' + key, rev);
+  _lastRev = Math.max(Date.now(), _lastRev + 1);
+  const rev = String(_lastRev);
+  idbPutWithRev(key, val, rev);
   try { localStorage.setItem(key, val); localStorage.setItem('sp_rev_' + key, rev); return true; }
   catch (e) {
     try {
@@ -1013,7 +1014,8 @@ function openSheet(id) {
   if (++openCount === 1) {
     if (typeof isIOS === 'function' && isIOS()) {
       _iosScrollY = window.scrollY || 0;
-      document.body.style.cssText = `position:fixed;top:-${_iosScrollY}px;left:0;right:0;width:100%`;
+      const bs = document.body.style;
+      bs.position = 'fixed'; bs.top = `-${_iosScrollY}px`; bs.left = '0'; bs.right = '0'; bs.width = '100%';
     } else root.style.overflow = 'hidden';
   }
 }
@@ -1023,7 +1025,8 @@ function closeSheet(id) {
   if (--openCount <= 0) {
     openCount = 0;
     if (typeof isIOS === 'function' && isIOS()) {
-      document.body.style.cssText = '';
+      const bs = document.body.style;
+      bs.position = ''; bs.top = ''; bs.left = ''; bs.right = ''; bs.width = '';
       window.scrollTo(0, _iosScrollY);
     } else root.style.overflow = '';
   }
@@ -2043,7 +2046,7 @@ function renderPayslip() {
   setText($('ps-gross'), peso(D.grossAll));
   setText($('ps-sss'), '−' + peso(d.sss)); setText($('ps-ph'), '−' + peso(d.ph)); setText($('ps-pi'), '−' + peso(d.pi)); setText($('ps-tax'), '−' + peso(d.tax)); setText($('ps-oth'), '−' + peso(d.oth));
   if ($('ps-nd-row')) $('ps-nd-row').classList.toggle('hidden', !(t.nd > 0));
-  if ($('ps-ot-row')) $('ps-ot-row').classList.toggle('hidden', !(t.otPay > 0));
+  if ($('ps-ot-row')) $('ps-ot-row').classList.toggle('hidden', !(otOnly > 0));
   if ($('ps-tax-row')) $('ps-tax-row').classList.toggle('hidden', !(d.tax > 0));
   if ($('ps-oth-row')) $('ps-oth-row').classList.toggle('hidden', !(d.oth > 0));
   const adjChip = $('ded-adj-chip');
@@ -2467,7 +2470,7 @@ function openShift(id = null) {
     if ($('m-late')) $('m-late').value = s.lateMin > 0 ? s.lateMin : '';
     if ($('m-early')) $('m-early').value = s.earlyMin > 0 ? s.earlyMin : '';
     if ($('m-brk-start')) $('m-brk-start').value = s.brkStart || '';
-    if ($('m-more')) $('m-more').open = !!(s.note || s.lateMin || s.earlyMin || s.brkStart);
+    if ($('m-more')) $('m-more').open = !!(s.lateMin || s.earlyMin || s.brkStart);
     $('m-rate').value = s.hourlyRate || settings.hourlyRate;
     $('m-mult').value = (s.restDay && Math.abs(s.multiplier - 1.3) < 0.001) ? '1.30r' : s.multiplier.toFixed(2);
     if (!$('m-mult').value) { ensureMultOption(s.multiplier); } $('m-note').value = s.note || ''; modalBrk = s.breakMin || 0; modalStatus = shiftStatusOf(s); onDateChange(true);
@@ -2658,7 +2661,7 @@ function renderStationChips() {
 }
 function syncStationHighlight() { const v = ($('m-note').value || '').trim().toLowerCase(); $$('#m-stations .schip').forEach(b => b.classList.toggle('on', b.dataset.st === v)); syncPresetChips(); }
 function preset(a, b, label, brk, forceLabel) { if ($('m-start-ex')) $('m-start-ex').value = a; if ($('m-end-ex')) $('m-end-ex').value = b; ensureTimeOpt($('m-start'), a); ensureTimeOpt($('m-end'), b); if (forceLabel || !$('m-note').value) $('m-note').value = label || ''; syncStationHighlight(); setBreak(brk || 0); }
-function extendEnd(h) { const curEnd = modalTimes().end; const n = (tmin(curEnd) + h * 60) % 1440; const nv = `${p2(Math.floor(n / 60))}:${p2(n % 60)}`; if ($('m-end-ex')) $('m-end-ex').value = nv; if (!ui.exactTime) ensureTimeOpt($('m-end'), nv); updatePreview(); toast(`End time +${h}h`); }
+function extendEnd(h) { const mt = modalTimes(), base = mt.end || mt.start; if (!base) return toast('Enter a start or end time first'); const n = (tmin(base) + h * 60) % 1440; const nv = `${p2(Math.floor(n / 60))}:${p2(n % 60)}`; if ($('m-end-ex')) $('m-end-ex').value = nv; if (!ui.exactTime) ensureTimeOpt($('m-end'), nv); updatePreview(); toast(`End time +${h}h`); }
 function intervalOf(date, start, end) {
   const base = dayNum(date) * 1440, a0 = base + tmin(start);
   let a1 = base + tmin(end);
@@ -3665,8 +3668,8 @@ async function installApp() {
   }
   openInstallHelp();
 }
-function openInstallHelp() {
-  const ios = isIOS(), inapp = isInAppBrowser();
+function openInstallHelp(forceIOS = false) {
+  const ios = !!forceIOS || isIOS(), inapp = !forceIOS && isInAppBrowser();
   const show = (id, on) => { const el = $(id); if (el) el.classList.toggle('hidden', !on); };
   show('ih-inapp', inapp); show('ih-ios', ios && !inapp); show('ih-other', !ios && !inapp); show('ih-apk', !ios);
   openSheet('install-sheet');
@@ -3851,9 +3854,16 @@ function syncUpdateUI() {
     diag.textContent = updState.error; diag.classList.remove('hidden');
   } else if (newer) {
     setText(badge, 'Update ready'); badge.className = 'chip warn';
-    if (rel && rel.apkUrl) {
+    if (window.isIOSApp) {
+      setText(act, rel && rel.ipaUrl ? 'Get iOS update (.ipa)' : 'Open release page');
+      act.className = 'btn primary grow sm press'; act.disabled = false;
+      diag.classList.add('hidden');
+    } else if (hasNativeUpdater() && rel && rel.apkUrl) {
       setText(act, rel.size ? `Download update (${rel.size})` : 'Download update');
       act.className = 'btn primary grow sm press'; act.disabled = false;
+      diag.classList.add('hidden');
+    } else if (!hasNativeUpdater()) {
+      setText(act, 'Open release page'); act.className = 'btn soft grow sm press'; act.disabled = false;
       diag.classList.add('hidden');
     } else {
       setText(act, 'Open release page'); act.className = 'btn ghost grow sm press'; act.disabled = false;
@@ -4355,7 +4365,7 @@ function syncBackupStatus() {
   if ($('autobk-actions')) $('autobk-actions').classList.toggle('hidden', !hasNativeAutoBk());
   if ($('autobk-sub')) {
     const ab = +settings.lastAutoBk || 0;
-    $('autobk-sub').textContent = !hasNativeAutoBk() ? 'Android app feature' : (ab ? 'Private to this app · last saved ' + new Date(ab).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'Private to this app · saves once a day');
+    $('autobk-sub').textContent = !hasNativeAutoBk() ? 'App feature' : (ab ? 'Private to this app · last saved ' + new Date(ab).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'Private to this app · saves once a day');
   }
   if ($('pubbk-row')) $('pubbk-row').classList.toggle('hidden', !hasPublicBkBridge());
   if ($('pubbk-on')) $('pubbk-on').checked = publicBkOn();
@@ -4534,7 +4544,7 @@ async function viewInsightsCard() {
 function closePayslip() { $('payslip-modal').classList.remove('on'); }
 async function savePayslipImage() {
   const c = window.__payslipCanvas; if (!c) return; const name = window.__payslipName || `SweldoPulse-payslip-${today()}.png`;
-  if (window.AndroidBridge) { toast(AndroidBridge.saveImage(c.toDataURL('image/png'), name) ? 'Saved to Pictures/SweldoPulse' : 'Could not save — allow storage permission and retry'); return; }
+  if (window.AndroidBridge) { const ok = AndroidBridge.saveImage(c.toDataURL('image/png'), name); toast(ok ? (window.isIOSApp ? 'Saved to Photos' : 'Saved to Pictures/SweldoPulse') : 'Could not save — allow photo permission and retry'); return; }
   const blob = await new Promise(r => c.toBlob(r, 'image/png'));
   try { const f = new File([blob], name, { type: 'image/png' }); if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: name }); return; } } catch (e) { if (e.name === 'AbortError') return; }
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); toast('Payslip image saved');
@@ -4809,9 +4819,10 @@ function renderSecurity() {
   const c = lockCfg();
   $('lock-status').textContent = c ? 'On — locks when you leave the app' : 'Off — anyone with your phone can open the app';
   $('lock-main-btn').textContent = c ? 'Change' : 'Set PIN'; $('lock-remove-btn').classList.toggle('hidden', !c); $('lock-auto-row').classList.toggle('hidden', !c);
-  if ($('lock-widget-row')) $('lock-widget-row').classList.toggle('hidden', !c);
+  if ($('lock-widget-row')) $('lock-widget-row').classList.toggle('hidden', !c || !!window.isIOSApp);
   if ($('lock-widget-mask')) $('lock-widget-mask').checked = settings.maskWidgetWhenLocked !== false;
-  if ($('lock-ss-row')) $('lock-ss-row').classList.toggle('hidden', !c);
+  if ($('lock-ss-row')) $('lock-ss-row').classList.toggle('hidden', !c || !!window.isIOSApp);
+  if ($('lock-fp-lbl')) setText($('lock-fp-lbl'), window.isIOSApp ? 'Face ID / Touch ID' : 'Fingerprint');
   if ($('lock-ss-toggle')) $('lock-ss-toggle').checked = !!settings.allowScreenshots;
   if ($('lock-ss-sub')) setText($('lock-ss-sub'), settings.allowScreenshots ? 'Allowed · screen lock required to change' : 'Blocked while PIN lock is on · screen lock required');
   if (c) $('lock-auto').value = String(c.auto ?? 30);
@@ -4843,7 +4854,7 @@ function dismissSplash() { const el = $('sp-splash'); if (!el || splashDone) ret
 function afterSplash() {
   initWebStats(); syncSupportBtn(); syncInstallUi();
   try { if (localStorage.getItem(TOUR_KEY)) setTimeout(maybeAskSupport, 4000); } catch (e) {}
-  let first = false; try { first = !localStorage.getItem(TOUR_KEY) && !shifts.length; } catch (e) {} if (first && !lockVisible()) openSetup(); }
+  let first = false; try { first = !localStorage.getItem(TOUR_KEY) && !shifts.length; } catch (e) {} if (first && !lockVisible() && location.hash !== '#install-ios') openSetup(); }
 /* ---- First-run setup: 3 questions, then straight to logging ---- */
 let _su = { unit: 'day', sched: 'semi' };
 function openSetup() {
@@ -4902,10 +4913,10 @@ const RELEASE_NOTES = {
   version: '3.0.0',
   sub: 'Cleaner, easier to use — same exact pay math',
   items: [
-    ['Faster shift logging', 'ok', 'One-tap Today/Yesterday buttons, prominent Holiday alerts right below the date, and optional fields tucked neatly away.'],
-    ['Bigger taps & type', 'ok', '44px+ buttons and 12px+ readable text across every screen, following Apple HIG and Material 3 comfort guidelines.'],
+    ['Faster shift logging', 'ok', 'One-tap Today/Yesterday date buttons, prominent Holiday alerts right above Shift hours, and Shift title always right in view.'],
+    ['Clearer & sleeker', 'ok', '12px+ readable type everywhere, balanced spacing, and zero clipped fields across phone and tablet screens.'],
     ['Receipt-style payslip', '', 'Hides ₱0.00 clutter rows, uses plain everyday words, and folds extra adjustments until you need them.'],
-    ['Zero jargon Settings', '', 'Removed developer clutter while keeping every PH payroll rule, PIN lock, encrypted backup, and iOS/Android build intact.']
+    ['iOS & zero-jargon Settings', '', 'Added native iOS (.ipa) + /download page, Face ID & background recovery, and removed developer jargon from Settings.']
   ]
 };
 
@@ -5335,6 +5346,18 @@ function idbPut(key, val) {
     try {
       const tx = db.transaction('kv', 'readwrite');
       tx.objectStore('kv').put(String(val), key);
+    } catch (e) {}
+  });
+}
+function idbPutWithRev(key, val, rev) {
+  if (typeof indexedDB === 'undefined') return;
+  openIDB().then(db => {
+    if (!db) return;
+    try {
+      const tx = db.transaction('kv', 'readwrite');
+      const st = tx.objectStore('kv');
+      st.put(String(val), key);
+      if (rev) st.put(String(rev), 'sp_rev_' + key);
     } catch (e) {}
   });
 }
@@ -5851,7 +5874,7 @@ function boot() {
       else if (tab === 'log-expense') { go('budget'); setBudTab('expenses'); setTimeout(openExpSheet, 180); }
       else if (tab === 'bulk-week') { go('home'); setTimeout(openBulkSheet, 180); }
       else if (tab === 'install-update') promptInstallUpdate();
-      else if (tab === 'install-ios') { go('home'); setTimeout(openInstallHelp, 220); }
+      else if (tab === 'install-ios') { go('home'); setTimeout(() => openInstallHelp(true), 220); }
       else if (tab === 'settings-update') { go('settings'); setTimeout(() => { checkUpdates(true); const b = $('upd-box'); if (b) b.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 220); }
       else if (VIEWS[tab]) go(tab);
     });

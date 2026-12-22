@@ -803,8 +803,8 @@ html:not(.dark):not(.card-obsidian):not(.card-tinted) .w-delta.warn{color:#A84F0
 .ps-prev-l{min-width:0;display:flex;flex-direction:column;gap:1px}
 .ps-prev-l .eyebrow{white-space:nowrap;font-size:12px;letter-spacing:.03em}
 .ps-prev-l .big{font-size:22px;line-height:1.15}
-.ps-prev-r{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none;text-align:right}
-.ps-prev-r #m-cut{font-size:12px;line-height:1.25;color:var(--t2);white-space:nowrap}
+.ps-prev-r{display:flex;flex-direction:column;align-items:flex-end;gap:4px;min-width:0;max-width:52%;text-align:right}
+.ps-prev-r #m-cut{font-size:12px;line-height:1.25;color:var(--t2);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* Clean Receipt-Style Payslip & Collapsible Adjustments */
 .ps-row{padding:8px 0;font-size:14px}

@@ -634,7 +634,7 @@ test('v2.14.0 iOS & Dual Download: native iOS project, dual workflow, download p
   assert.ok((vc.redirects || []).some(r => r.source === '/ios'));
   assert.ok((vc.redirects || []).some(r => r.source === '/download'));
   assert.ok(appCode.includes('newer && hasNativeUpdater() && rel && rel.apkUrl'));
-  assert.ok(appCode.includes("idbPut('sp_rev_' + key, rev)"));
+  assert.ok(appCode.includes('idbPutWithRev(key, val, rev)'));
 });
 
 
@@ -652,6 +652,12 @@ test('v3.0.0 UI/UX Overhaul: holiday visibility, quick dates, 44px targets, 12px
   assert.strictEqual(smallFonts.length, 0, 'expected 0 font-size rules below 12px, got ' + smallFonts.join(','));
   assert.ok(css.includes('grid-template-columns:minmax(0,1fr)') && css.includes('.grid2,.grid3{align-items:end}'), 'no More-options overflow & aligned 2-col grids');
   assert.ok(css.includes('.btn{min-height:46px') && css.includes('.ps-prev-r'), 'sleek primary CTA & non-wrapping preview footer');
+  // Shift title (#m-note) stays directly on the main form (NOT buried inside #m-more)
+  assert.ok(shiftSec.indexOf('id="m-note"') < shiftSec.indexOf('id="m-more"'), 'shift title sits outside More options');
+  // Regression guards for v3.0.0 bug fixes
+  assert.ok(appCode.includes("if ($('ps-ot-row')) $('ps-ot-row').classList.toggle('hidden', !(otOnly > 0))"), 'ps-ot-row respects otOnly on locked snapshots');
+  const vc = fs.readFileSync(path.join(ROOT, 'ios/SweldoPulse/ViewController.swift'), 'utf8');
+  assert.ok(vc.includes('createWebViewWith') && vc.includes('willEnterForegroundNotification'), 'iOS target=_blank & foreground LocalServer recovery');
 });
 
 console.log(`\nAll ${passed} SweldoPulse QA tests finished.`);

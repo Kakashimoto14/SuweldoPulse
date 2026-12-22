@@ -6,6 +6,7 @@ final class LocalServer {
     private let queue = DispatchQueue(label: "com.kakashimoto14.sweldopulse.localserver", qos: .userInitiated)
     private let rootURL: URL
     private(set) var port: UInt16 = 18472
+    private(set) var isRunning = false
 
     init(rootURL: URL) { self.rootURL = rootURL.standardizedFileURL }
 
@@ -29,15 +30,21 @@ final class LocalServer {
         l.stateUpdateHandler = { [weak self] state in
             guard let self = self else { return }
             switch state {
-            case .ready where !done:
-                done = true
-                self.port = l.port?.rawValue ?? port
-                let url = URL(string: "http://127.0.0.1:\(self.port)/index.html")
-                DispatchQueue.main.async { completion(url) }
-            case .failed where !done:
-                done = true; l.cancel()
-                if allowFallback && port != 0 { self.tryStart(port: 0, allowFallback: false, completion: completion) }
-                else { DispatchQueue.main.async { completion(nil) } }
+            case .ready:
+                self.isRunning = true
+                if !done {
+                    done = true
+                    self.port = l.port?.rawValue ?? port
+                    let url = URL(string: "http://127.0.0.1:\(self.port)/index.html")
+                    DispatchQueue.main.async { completion(url) }
+                }
+            case .failed, .cancelled:
+                self.isRunning = false
+                if !done {
+                    done = true; l.cancel()
+                    if allowFallback && port != 0 { self.tryStart(port: 0, allowFallback: false, completion: completion) }
+                    else { DispatchQueue.main.async { completion(nil) } }
+                }
             default: break
             }
         }
@@ -46,7 +53,7 @@ final class LocalServer {
         l.start(queue: queue)
     }
 
-    func stop() { listener?.cancel(); listener = nil }
+    func stop() { isRunning = false; listener?.cancel(); listener = nil }
 
     private func handle(connection: NWConnection) {
         connection.start(queue: queue)
