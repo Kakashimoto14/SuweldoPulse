@@ -2405,13 +2405,13 @@ function updatePreview() {
   const nextDay = tmin(v.end) < tmin(v.start);
   $('m-next').classList.toggle('hidden', !nextDay);
   if ($('m-next-ex')) $('m-next-ex').classList.toggle('hidden', !nextDay);
-  setText($('m-gross-lbl'), modalStatus === 'cancelled' ? 'Cancelled shift' : (modalStatus === 'scheduled' ? 'Projected gross' : 'Gross pay'));
+  setText($('m-gross-lbl'), modalStatus === 'cancelled' ? 'Cancelled' : (modalStatus === 'scheduled' ? 'Planned pay' : 'Gross pay'));
   setText($('m-gross'), modalStatus === 'cancelled' ? '₱0.00' : (v.r ? peso(v.r.gross) : '₱0.00'));
   if ($('m-rate-btn')) setText($('m-rate-btn'), `${peso(v.rate)}/hr`);
   const spTxt = (v.r && v.r.splitApplied) ? ` · 12AM split ${v.mult}×→${v.r.nextMult}×` : '';
   const ltTxt = v.lateMin > 0 ? ` · −${v.lateMin}m late` : '';
   setText($('shift-hint'), modalStatus === 'cancelled' ? 'Excluded from pay & hours (kept in log history)' : (v.r ? `${fh(v.r.reg)} reg · ${fh(v.r.nd)} ND · ${fh(v.r.ot)} OT${ltTxt}${spTxt}` : 'End time must differ from start time'));
-  const P = periodOf(v.date); setText($('m-cut'), `${P.badge}\n${P.label}`); $('m-cut').style.whiteSpace = 'pre-line';
+  const P = periodOf(v.date), shortLbl = P.label.replace(/,\s*\d{4}$/, ''); setText($('m-cut'), `${P.badge} · ${shortLbl}`);
   syncPresetChips();
 }
 // Shifts saved with an unusual multiplier (e.g. imported) still show the right day type when edited.

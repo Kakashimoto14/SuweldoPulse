@@ -650,7 +650,8 @@ test('v3.0.0 UI/UX Overhaul: holiday visibility, quick dates, 44px targets, 12px
   assert.ok(setSec.includes('class="lottie-box hidden"'), 'developer Lottie player hidden from Settings');
   const smallFonts = [...css.matchAll(/font-size:\s*([0-9.]+)px/g)].map(m => parseFloat(m[1])).filter(v => v < 12);
   assert.strictEqual(smallFonts.length, 0, 'expected 0 font-size rules below 12px, got ' + smallFonts.join(','));
-  assert.ok(css.includes('.icon-btn{width:44px;height:44px') && css.includes('.btn.sm{min-height:44px'));
+  assert.ok(css.includes('grid-template-columns:minmax(0,1fr)') && css.includes('.grid2,.grid3{align-items:end}'), 'no More-options overflow & aligned 2-col grids');
+  assert.ok(css.includes('.btn{min-height:46px') && css.includes('.ps-prev-r'), 'sleek primary CTA & non-wrapping preview footer');
 });
 
 console.log(`\nAll ${passed} SweldoPulse QA tests finished.`);

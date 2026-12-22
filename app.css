@@ -17,7 +17,7 @@
   color-scheme:light;
 }
 html.dark{
-  --bg:#0B0D12;--card:#12151E;--subtle:#191E2A;--line:#232938;--t1:#F5F7FA;--t2:#B6C0D0;--t3:#8A96AC;--nav:#0F121A;
+  --bg:#0A0C10;--card:#12151D;--subtle:#181C27;--line:#1F2534;--t1:#F5F7FA;--t2:#B6C0D0;--t3:#8A96AC;--nav:#0F121A;
   --shadow:0 1px 2px rgba(0,0,0,.22);
   --ok:#10B981;--ok-soft:rgba(16,185,129,.14);--bad:#F43F5E;--bad-soft:rgba(244,63,94,.14);--warn:#F59E0B;--warn-soft:rgba(245,158,11,.14);
   color-scheme:dark;
@@ -748,55 +748,84 @@ html:not(.dark):not(.card-obsidian):not(.card-tinted) .w-delta.warn{color:#A84F0
   .field,.money-field input,.io-note-in{font-size:16px}
 }
 
-/* ---------- SweldoPulse v3.0.0 Human-Centered UI/UX Overhaul ---------- */
-/* Fitts's Law: Apple HIG 44pt / Material 3 48dp comfortable touch targets */
-.icon-btn{width:44px;height:44px;border-radius:12px}
-.icon-btn.sm{width:38px;height:38px;border-radius:10px}
-.w-eye{width:38px;height:38px;border-radius:11px}
-.w-action{min-height:36px;padding:0 12px;border-radius:10px;font-size:12.5px}
-.fchip{min-height:40px;padding:0 14px;border-radius:11px;font-size:13px}
-.schip{min-height:36px;padding:0 12px;border-radius:10px;font-size:12.5px}
-.btn{min-height:48px;font-size:15px}
-.btn.sm{min-height:44px;padding:0 14px;font-size:13.5px;border-radius:12px}
-.field{min-height:48px;font-size:15px;border-radius:13px}
-.money-field{min-height:48px;border-radius:13px}
-.money-field input{font-size:15.5px}
-.trash{width:44px;height:44px;border-radius:12px}
-.cal-cell{height:44px;font-size:13px}
-.nav-it{height:52px;font-size:12px;gap:3px}
-.acct-tab{height:40px;padding:0 13px;font-size:13px}
-.pin-x{width:28px;height:28px;font-size:15px}
-.link{min-height:32px;display:inline-flex;align-items:center;padding:4px 6px;font-size:13px}
-.set-tabs .fchip{height:38px;min-height:38px;padding:0 14px;font-size:13px}
-.seg button{min-height:40px;font-size:13.5px}
+/* ---------- SweldoPulse v3.0.0 Sleek Fintech Polish ---------- */
+/* Global grid overflow protection (fixes More options horizontal clipping!) */
+.grid2,.grid3{align-items:end}
+.grid2>*,.grid3>*{min-width:0}
+.adv-group{border:1px solid var(--line);border-radius:14px;background:var(--subtle);overflow:hidden}
+.adv-group>summary{padding:11px 14px;min-height:46px}
+.adv-body{display:grid;grid-template-columns:minmax(0,1fr);gap:11px;padding:12px 14px 14px;background:var(--card);border-top:1px solid var(--line)}
+.adv-body>*{min-width:0}
+.adv-body .st-chips{margin:8px 0 0;padding:0;flex-wrap:wrap;overflow:visible}
 
-/* Prominent, beginner-friendly Holiday Alert Banner in Shift Sheet */
-.hol-banner{display:flex;align-items:center;gap:10px;padding:11px 14px;border-radius:13px;background:var(--ok-soft);border:1px solid var(--ok);color:var(--ok);font-size:13.5px;font-weight:700;line-height:1.35}
-.hol-banner .hb-dot{width:8px;height:8px;border-radius:99px;background:var(--ok);flex:none}
+/* Sleek, balanced mobile proportions (comfortable taps without chunky bloat) */
+.icon-btn{width:38px;height:38px;border-radius:11px}
+.icon-btn.sm{width:34px;height:34px;border-radius:10px}
+.switcher .icon-btn{width:36px;height:36px;border-radius:11px}
+.switcher .mid{height:36px}
+.w-eye{width:32px;height:32px;border-radius:9px}
+.w-action{height:32px;padding:0 11px;border-radius:9px;font-size:12px}
+.fchip{height:34px;padding:0 12px;border-radius:10px;font-size:12.5px}
+.schip{height:31px;padding:0 10px;border-radius:9px;font-size:12px}
+.btn{min-height:46px;font-size:14.5px;border-radius:13px}
+.btn.sm{min-height:36px;padding:0 13px;font-size:13px;border-radius:10px}
+.field{min-height:42px;font-size:14px;border-radius:12px}
+.money-field{min-height:42px;border-radius:12px}
+.money-field input{font-size:14.5px}
+.trash{width:36px;height:36px;border-radius:10px}
+.cal-cell{height:40px;font-size:12.5px}
+.nav-it{height:48px;font-size:12px;gap:2px}
+.acct-tab{height:35px;padding:0 12px;font-size:12.5px}
+.pin-x{width:22px;height:22px;font-size:14px}
+.link{min-height:28px;display:inline-flex;align-items:center;padding:2px 4px;font-size:12.5px}
+.set-tabs .fchip{height:34px;padding:0 12px;font-size:12.5px}
+.seg{padding:3px;border-radius:11px}
+.seg button{min-height:34px;font-size:12.5px;border-radius:8px}
 
-/* Quick Date Pills (Today / Yesterday) in Shift Sheet */
-.qdate-row{display:flex;gap:6px;align-items:center}
-.qdate-btn{min-height:30px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--subtle);color:var(--t2);font-size:12px;font-weight:600;cursor:pointer}
-.qdate-btn.on{background:var(--accent-soft);border-color:var(--accent-soft-border);color:var(--accent-text)}
+/* Refined Shift Sheet & Presets (calm, zero box-soup) */
+#shift-sheet .sheet{padding-top:10px}
+#m-shift-form{gap:11px!important}
+#m-presets .fchip{height:32px;font-size:12px;border-radius:9px}
+#m-presets .fchip.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-text)}
 
-/* Calm Fintech Card Spacing & Clean Receipt Hierarchy */
-.card{padding:18px;border-radius:18px}
-.ps-row{padding:9px 0;font-size:14.5px}
-.ps-row .v{font-size:14.5px}
-.ps-row.total{padding:11px 0 4px;font-size:15px}
-.ps-net{padding:16px;border-radius:14px;margin-top:14px}
-.ps-net .v{font-size:24px}
+/* Sleek inline Quick Date pills (Today / Yest.) — never breaks Date/Day-type baseline */
+.qdate-row{display:inline-flex;gap:4px;align-items:center}
+.qdate-btn{height:22px;padding:0 7px;border-radius:6px;border:0;background:var(--subtle);color:var(--t2);font-size:12px;font-weight:600;cursor:pointer;line-height:1}
+.qdate-btn.on{background:var(--accent-soft);color:var(--accent-text)}
 
-/* Clean Collapsible Adjustments Card on Payslip */
-details.ps-fold{background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);overflow:hidden}
-details.ps-fold>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 18px;cursor:pointer;user-select:none;-webkit-user-select:none}
+/* Refined Holiday Strip (unmistakable, calm emerald tint) */
+.hol-banner{display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:11px;background:var(--ok-soft);border:1px solid rgba(16,185,129,.28);color:var(--ok);font-size:12.5px;font-weight:600;line-height:1.35}
+.hol-banner .hb-dot{width:7px;height:7px;border-radius:99px;background:var(--ok);flex:none}
+
+/* Crisp, Non-Wrapping Preview Bar in Shift Footer */
+.sheet-foot{gap:9px}
+.sheet-foot .preview{padding:10px 13px;border-radius:13px;gap:12px}
+.ps-prev-l{min-width:0;display:flex;flex-direction:column;gap:1px}
+.ps-prev-l .eyebrow{white-space:nowrap;font-size:12px;letter-spacing:.03em}
+.ps-prev-l .big{font-size:22px;line-height:1.15}
+.ps-prev-r{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none;text-align:right}
+.ps-prev-r #m-cut{font-size:12px;line-height:1.25;color:var(--t2);white-space:nowrap}
+
+/* Clean Receipt-Style Payslip & Collapsible Adjustments */
+.ps-row{padding:8px 0;font-size:14px}
+.ps-row .v{font-size:14px}
+.ps-row.total{padding:10px 0 4px;font-size:14.5px}
+.ps-net{padding:14px 16px;border-radius:14px;margin-top:12px}
+.ps-net .v{font-size:23px}
+details.ps-fold{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);overflow:hidden}
+details.ps-fold>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px;cursor:pointer;user-select:none;-webkit-user-select:none}
 details.ps-fold>summary::-webkit-details-marker{display:none}
 details.ps-fold[open]>summary .sg-chev{transform:rotate(180deg)}
-details.ps-fold>.ps-fold-body{padding:0 18px 18px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:12px;padding-top:14px}
+details.ps-fold>.ps-fold-body{padding:12px 16px 16px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:12px}
 
-/* Cleaner, calmer Settings list rows */
-details.set-group>summary{padding:15px 16px;min-height:64px}
-details.set-group>.sg-body{padding:0 16px 16px}
-.setting{min-height:52px}
-.setting .k{font-size:14.5px}
-.setting .d{font-size:12.5px}
+/* Cleaner Settings Accordions */
+details.set-group>summary{padding:13px 15px;min-height:58px}
+details.set-group>.sg-body{padding:0 15px 15px}
+.setting{min-height:48px}
+.setting .k{font-size:14px}
+.setting .d{font-size:12px}
+
+/* iOS Safari / WKWebView 16px floor prevents auto-zoom without bloating Android/Desktop */
+@supports (-webkit-touch-callout: none){
+  .field,.money-field input,.io-note-in{font-size:16px}
+}
