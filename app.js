@@ -64,10 +64,8 @@ const ACCENTS = {
 
 /* ================= 2026 DOLE PH Wage Presets & Work Situation Profiles ================= */
 const PH_WAGE_PRESETS = {
-  ncr_2027_nonagri: { rate: 97.50, daily: 780, chip: 'NCR 2027' },
-  ncr_2027_retail: { rate: 92.88, daily: 743, chip: 'NCR 2027' },
-  ncr_nonagri: { rate: 94.38, daily: 755, chip: 'NCR 2026' },
-  ncr_retail: { rate: 89.75, daily: 718, chip: 'NCR 2026' },
+  ncr_nonagri: { rate: 94.38, daily: 755, chip: 'NCR-28' },
+  ncr_retail: { rate: 89.75, daily: 718, chip: 'NCR-28' },
   '80.63': { rate: 80.63, daily: 645, chip: 'Region IV-A' },
   '73.75': { rate: 73.75, daily: 590, chip: 'Region IV-A' },
   '68.75': { rate: 68.75, daily: 550, chip: 'Region IV-A' },
