@@ -1,4 +1,4 @@
-const APP_VERSION = '3.0.0';
+const APP_VERSION = '3.0.1';
 const DEFAULT_REPO = 'Kakashimoto14/SuweldoPulse';
 const SHIFTS_KEY = 'sweldo_pulse_shifts_v2', SETTINGS_KEY = 'sweldo_pulse_settings_v2', GIGS_KEY = 'sweldo_pulse_gigs_v1', EXP_KEY = 'sweldo_pulse_expenses_v1', DEBTS_KEY = 'sweldo_pulse_debts_v1', LOCK_KEY = 'sweldo_pulse_lock_v1', BK_KEY = 'sweldo_pulse_last_backup', TOUR_KEY = 'sweldo_pulse_tour_done_v1';
 const $ = id => document.getElementById(id), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -5018,13 +5018,13 @@ function initBrand() {
   setTimeout(dismissSplash, matchMedia('(prefers-reduced-motion: reduce)').matches ? 500 : 1300);
 }
 const RELEASE_NOTES = {
-  version: '3.0.0',
-  sub: 'Cleaner, easier to use — same exact pay math',
+  version: '3.0.1',
+  sub: 'More accurate pay',
   items: [
-    ['Faster shift logging', 'ok', 'One-tap Today/Yesterday date buttons, prominent Holiday alerts right above Shift hours, and Shift title always right in view.'],
-    ['Clearer & sleeker', 'ok', '12px+ readable type everywhere, balanced spacing, and zero clipped fields across phone and tablet screens.'],
-    ['Receipt-style payslip', '', 'Hides ₱0.00 clutter rows, uses plain everyday words, and folds extra adjustments until you need them.'],
-    ['iOS & zero-jargon Settings', '', 'Added native iOS (.ipa) + /download page, Face ID & background recovery, and removed developer jargon from Settings.']
+    ['Fixed', 'ok', 'Weekly pay: SSS and Pag-IBIG no longer go over the monthly amount when a month has five paydays.'],
+    ['Updated', 'ok', 'Minimum wage list now covers every region, with the new rates for Central Luzon and others.'],
+    ['Clearer', 'ok', 'Eid holidays show as estimated until the official date is announced.'],
+    ['Fixed', 'ok', 'The Android app reloads its screen instead of closing if the screen stops working.']
   ]
 };
 
