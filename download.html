@@ -56,7 +56,7 @@ summary{cursor:pointer;font-weight:600;color:var(--t1)}
   <header class="top">
     <a class="brand" href="./index.html">
       <img src="icon-192.png" alt="SweldoPulse icon">
-      <div><b>SweldoPulse</b><span id="dl-ver">v2.14.0 · Free &amp; offline</span></div>
+      <div><b>SweldoPulse</b><span id="dl-ver">Checking current release…</span></div>
     </a>
     <span class="pill">100% Free · No sign-up</span>
   </header>
@@ -71,7 +71,7 @@ summary{cursor:pointer;font-weight:600;color:var(--t1)}
     <article class="card" id="card-android">
       <div class="ch"><h2>Android</h2><span class="tag" id="tag-android">APK · API 36</span></div>
       <p style="color:var(--t2);font-size:13px">Full native app with 3 home-screen widgets, background shift &amp; due reminders, fingerprint/biometric lock, and Documents auto-backup.</p>
-      <a class="btn primary" href="/android">Download Android APK</a>
+      <a class="btn primary" id="android-download" href="./index.html">Checking Android build…</a>
       <a class="btn ghost" href="./index.html">Open Web App instead</a>
       <ol class="steps">
         <li>Tap <b>Download Android APK</b> and open the downloaded file.</li>
@@ -92,7 +92,7 @@ summary{cursor:pointer;font-weight:600;color:var(--t1)}
       <details>
         <summary>Advanced: Native iOS app (.ipa) via SideStore / AltStore / Sideloadly</summary>
         <p style="margin:8px 0">Want Face ID, local iOS shift notifications, and Files-app auto-backup? Download our unsigned native <code>SweldoPulse.ipa</code> and sign it with your free Apple ID using <b>SideStore</b>, <b>AltStore</b>, or <b>Sideloadly</b> (Apple free IDs require refreshing every 7 days).</p>
-        <a class="btn ghost" href="/ios" style="min-height:38px;font-size:13px">Download SweldoPulse.ipa</a>
+        <a class="btn ghost" id="ios-download" href="./index.html" style="min-height:38px;font-size:13px">Checking iOS build…</a>
       </details>
     </article>
   </section>
@@ -120,9 +120,42 @@ summary{cursor:pointer;font-weight:600;color:var(--t1)}
     document.getElementById('card-android').classList.add('rec');
     var t2 = document.getElementById('tag-android'); t2.textContent = 'Recommended for your phone'; t2.classList.add('on');
   }
-  fetch('./version.json', { cache: 'no-store' }).then(function(r){ return r.ok ? r.json() : null; }).then(function(v){
-    if (v && v.version) document.getElementById('dl-ver').textContent = 'v' + v.version + ' · Free & offline';
-  }).catch(function(){});
+  Promise.all([
+    fetch('./version.json', { cache: 'no-store' }).then(function(r){ return r.ok ? r.json() : null; }),
+    fetch('https://api.github.com/repos/Kakashimoto14/SuweldoPulse/releases/latest', { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store' }).then(function(r){ return r.ok ? r.json() : null; }).catch(function(){ return null; })
+  ]).then(function(pair){
+    var v = pair[0], rel = pair[1], expected = v && String(v.version || '');
+    var tag = rel && String(rel.tag_name || '').replace(/^v/i, '');
+    var ready = !!(expected && rel && tag === expected);
+    var assets = rel && Array.isArray(rel.assets) ? rel.assets : [];
+    function attach(id, ext, label) {
+      var link = document.getElementById(id);
+      if (!link) return;
+      var asset = ready ? assets.find(function(a){ return a.name === 'SweldoPulse-v' + expected + '.' + ext && a.browser_download_url; }) : null;
+      if (asset) {
+        link.href = asset.browser_download_url;
+        link.textContent = label + ' · v' + expected;
+        link.removeAttribute('aria-disabled');
+      } else {
+        link.href = 'https://github.com/Kakashimoto14/SuweldoPulse/releases';
+        link.textContent = 'View available releases (build pending)';
+        link.setAttribute('aria-disabled', 'true');
+        link.title = 'The latest published native release does not match the app version yet. No older package will be presented as the current build.';
+      }
+    }
+    if (expected) {
+      document.getElementById('dl-ver').textContent = 'App v' + expected + (ready ? ' · native builds verified' : ' · native release pending');
+      attach('android-download', 'apk', 'Download Android APK');
+      attach('ios-download', 'ipa', 'Download iOS IPA');
+    } else {
+      document.getElementById('dl-ver').textContent = 'Release information unavailable';
+      attach('android-download', 'apk', 'View Android releases');
+      attach('ios-download', 'ipa', 'View iOS releases');
+    }
+  }).catch(function(){
+    document.getElementById('dl-ver').textContent = 'Release status unavailable';
+    ['android-download','ios-download'].forEach(function(id){ var a=document.getElementById(id); if(a){a.href='https://github.com/Kakashimoto14/SuweldoPulse/releases';a.textContent='View available releases';} });
+  });
 })();
 </script>
 </body>
