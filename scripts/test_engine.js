@@ -657,6 +657,9 @@ test('iOS notification scheduling: minute parameter does not shadow Swift.min', 
   assert.ok(swift.includes('scheduleDaily(enabled: (b["enabled"] as? Bool) ?? false, hour: (b["hour"] as? Int) ?? 22, minute: (b["min"] as? Int) ?? 0)'), 'daily reminder call uses the renamed Swift argument label');
   assert.ok(swift.includes('scheduleDues(enabled: (b["enabled"] as? Bool) ?? false, hour: (b["hour"] as? Int) ?? 9, minute: (b["min"] as? Int) ?? 0, json:'), 'due reminder call uses the renamed Swift argument label');
   assert.ok(!/dc\.minute = max\(0, min\(59, min\)\)/.test(swift));
+  assert.ok(swift.includes('s.utf8.count <= 20 * 1024 * 1024'), 'iOS private backup rejects oversized payloads');
+  assert.ok(swift.includes('FileProtectionType.completeUntilFirstUserAuthentication'), 'iOS private backup uses file protection');
+  assert.ok(swift.includes('values.isExcludedFromBackup = true'), 'private app backup is excluded from device cloud backup');
 });
 
 test('Release pipeline: PRs build native APK/IPA, only versioned tags publish releases', () => {
