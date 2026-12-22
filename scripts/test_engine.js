@@ -212,6 +212,7 @@ test('PH_WAGE_PRESETS: current NCR-28, CALABARZON WO IVA-23, Ilocos, Bicol, SOCC
   assert.strictEqual(api.PH_WAGE_PRESETS.ncr_nonagri.rate, 94.375, '₱755 / 8 hours keeps exact hourly precision');
   assert.strictEqual(api.PH_WAGE_PRESETS.ncr_retail.daily, 718);
   assert.strictEqual(api.PH_WAGE_PRESETS.ncr_2027_nonagri, undefined);
+  assert.ok(appCode.includes("settings.calabarzonArea === 'ncr_2027_nonagri'") && appCode.includes("settings.hourlyRate = PH_WAGE_PRESETS.ncr_nonagri.rate"), 'saved users of the withdrawn NCR-27 preset migrate to NCR-28');
   assert.strictEqual(api.PH_WAGE_PRESETS['80.63'].daily, 645);
   assert.strictEqual(api.PH_WAGE_PRESETS['73.75'].daily, 590);
   assert.strictEqual(api.PH_WAGE_PRESETS.r1_nonagri.daily, 545);
