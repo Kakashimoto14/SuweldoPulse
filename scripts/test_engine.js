@@ -682,6 +682,7 @@ test('Release pipeline: PRs build native APK/IPA, only versioned tags publish re
   const apkBuild = fs.readFileSync(path.join(ROOT, 'scripts/build_apk.sh'), 'utf8');
   assert.ok(wf.includes('signing/ci-ephemeral.jks') && wf.includes('signing/sweldopulse.jks'), 'branch builds use a separate temporary key from production');
   assert.ok(apkBuild.includes('mkdir -p "$(dirname "$KS")"'), 'build script creates the keystore parent directory');
+  assert.ok(wf.includes('reactivecircus/android-emulator-runner@v2') && wf.includes('adb install -r "SweldoPulse-v$VER.apk"'), 'API 36 emulator installs and launches the built APK');
   assert.ok(iosJob.includes("github.event_name == 'pull_request'") && iosJob.includes("github.event_name == 'push'"), 'iOS build runs for PR and overhaul-branch pushes');
   const dl = fs.readFileSync(path.join(ROOT, 'download.html'), 'utf8');
   const vc = JSON.parse(fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8'));
