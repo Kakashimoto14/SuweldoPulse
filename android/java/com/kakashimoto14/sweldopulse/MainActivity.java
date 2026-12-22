@@ -50,6 +50,7 @@ import android.widget.FrameLayout;
 import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
 import android.webkit.JavascriptInterface;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ValueCallback;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -88,6 +89,7 @@ public class MainActivity extends Activity {
     OnBackInvokedCallback backCallback;
     ValueCallback<Uri[]> filePathCallback;
     int notifId = 1;
+    static long lastRenderGoneAt = 0L;
 
     volatile boolean updBusy = false;
     volatile boolean updCancelled = false;
@@ -187,6 +189,12 @@ public class MainActivity extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, String url) {
                 return external(Uri.parse(url));
+            }
+            // Android can stop the web view's own process (low memory, or a crash). Without this the whole app closes.
+            @Override
+            public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail detail) {
+                recoverFromRenderGone(v);
+                return true;
             }
         });
         String hash = "";
@@ -457,6 +465,20 @@ public class MainActivity extends Activity {
         if (p.endsWith(".png")) return "image/png";
         if (p.endsWith(".woff2")) return "font/woff2";
         return "application/octet-stream";
+    }
+
+    // The dead WebView can't be reused: drop it and rebuild the screen. Records are safe in on-device storage.
+    void recoverFromRenderGone(WebView dead) {
+        if (dead != web) return;
+        web = null;
+        if (rootContainer != null) rootContainer.removeView(dead);
+        try { dead.destroy(); } catch (Throwable ignored) { }
+        long now = SystemClock.elapsedRealtime();
+        boolean again = lastRenderGoneAt > 0L && now - lastRenderGoneAt < 10000L;
+        lastRenderGoneAt = now;
+        if (isFinishing()) return;
+        if (again) finish(); // Still failing right after a rebuild: close cleanly instead of looping.
+        else recreate();
     }
 
     void js(final String code) {
