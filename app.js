@@ -1185,8 +1185,8 @@ function shiftRow(s, del) {
   const b = [];
   if (st === 'cancelled') b.push(`<span class="dot-b cx">Cancelled</span>`);
   else {
-    if (s.nd > 0) b.push(`<span class="dot-b nd">${fh(s.nd)} ND</span>`);
-    if (s.ot > 0) b.push(`<span class="dot-b ot">${fh(s.ot)} OT</span>`);
+    if (s.nd > 0) b.push(`<span class="dot-b nd">${fh(s.nd)} night pay</span>`);
+    if (s.ot > 0) b.push(`<span class="dot-b ot">${fh(s.ot)} overtime</span>`);
     if (s.multiplier > 1) b.push(`<span class="dot-b hl">${s.multiplier}×${s.note ? ' ' + esc(dayTypeName(s)) : ''}</span>`);
     if (s.lateMin > 0 || s.earlyMin > 0) b.push(`<span class="dot-b cx">−${(s.lateMin || 0) + (s.earlyMin || 0)}m</span>`);
     if (st === 'scheduled') b.push(`<span class="dot-b sc">Planned</span>`);
@@ -1373,7 +1373,31 @@ function syncWidget() {
   } catch (e) {}
 }
 function openGoalSettings() { openSettingsGroup('payroll'); setTimeout(() => { const el = $('set-goal'); if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.focus(); } }, 220); }
+// New users start with a simple Home. Cards come in as they log, and the full Home stays once reached.
+// The key is only set by first-time setup, so anyone already using the app keeps their full Home.
+const HOME_START_KEY = 'sp_home_start', HOME_FULL_AT = 3;
+function homeStage() {
+  let on = false; try { on = localStorage.getItem(HOME_START_KEY) === '1'; } catch (e) {}
+  if (!on) return 'full';
+  const n = shifts.length + gigs.length;
+  if (n >= HOME_FULL_AT || expenses.length || debts.length || (settings.bills || []).length || (settings.vaults || []).length || (settings.jobs || []).length > 1) {
+    try { localStorage.removeItem(HOME_START_KEY); } catch (e) {}
+    return 'full';
+  }
+  return n ? 'some' : 'empty';
+}
+function renderHomeStage() {
+  const st = homeStage(), v = $('view-home'), gigFirst = settings.workProfile === 'freelance';
+  v.classList.toggle('start-empty', st === 'empty');
+  v.classList.toggle('start-some', st === 'some');
+  v.classList.toggle('no-gigs', st !== 'full' && !gigs.length);
+  setText($('start-btn'), gigFirst ? 'Add your first gig' : 'Log your first shift');
+  setText($('start-sub'), gigFirst ? 'Add a gig and your income shows up here.' : 'Add a shift and your pay shows up here.');
+}
+function startFirstLog() { if (settings.workProfile === 'freelance') openGig(); else openShift(); }
+function showFullHome() { try { localStorage.removeItem(HOME_START_KEY); } catch (e) {} render(); }
 function renderHome() {
+  renderHomeStage();
   const P = periodFromKey(selKey), D = periodData(selKey), cur = curPeriod(), isCur = P.key === cur.key, isPast = P.sort < cur.sort, td = today();
   // Slide 0: Main Payroll Account Card (Banking / Trading style)
   renderJobBars();
@@ -2067,7 +2091,7 @@ function renderCalendar() {
     cells += `<button type="button" class="${cls}" ${inP ? `onclick="pickCalDay('${ds}')"` : 'disabled tabindex="-1"'}><span class="num">${d.getDate()}</span><span class="cal-dots">${dots.slice(0, 3).join('')}</span></button>`;
   }
   const h = `<div class="cal-dow">${DOW.map(w => `<span>${w[0]}</span>`).join('')}</div><div class="cal-grid">${cells}</div>` +
-    `<div class="cal-leg"><span><i class="cal-dot reg"></i>Regular</span><span><i class="cal-dot nd"></i>Night</span><span><i class="cal-dot ot"></i>OT</span><span><i class="cal-dot hl"></i>Holiday</span></div>`;
+    `<div class="cal-leg"><span><i class="cal-dot reg"></i>Regular</span><span><i class="cal-dot nd"></i>Night</span><span><i class="cal-dot ot"></i>Overtime</span><span><i class="cal-dot hl"></i>Holiday</span></div>`;
   setHTML(box, h);
 }
 function renderShifts() {
@@ -2205,7 +2229,7 @@ function renderPayslip() {
     } else if (diff < 0) {
       const s = peso(Math.abs(diff));
       setText(badge, settings.hide ? 'Short' : `−${s} short`); badge.className = 'chip bad num';
-      setText(msg, settings.hide ? 'Lower than estimate — check your employer payslip.' : `Short by ${s} — check night diff, OT, holiday pay, or extra deductions.`); msg.className = 'recon-msg bad';
+      setText(msg, settings.hide ? 'Lower than estimate — check your employer payslip.' : `Short by ${s} — check night pay, overtime, holiday pay, or extra deductions.`); msg.className = 'recon-msg bad';
       setText(sub, settings.hide ? 'Actual: short' : `Actual: ${peso(D.actual)} · −${s} short`);
     } else {
       const s = peso(diff);
@@ -2511,17 +2535,38 @@ function setLogKind(k) {
 }
 function setShiftStatus(st) { modalStatus = st; $$('#m-status button').forEach(b => b.classList.toggle('on', b.dataset.s === st)); updatePreview(); }
 function setGigStatus(st) { modalGigStatus = st; $$('#g-status button').forEach(b => b.classList.toggle('on', b.dataset.gs === st)); if ($('g-due-wrap')) $('g-due-wrap').classList.toggle('hidden', st !== 'pending'); }
+const hrsWord = n => `${+(+n).toFixed(1)} hour${+(+n).toFixed(1) === 1 ? '' : 's'}`;
+// "8 hours · 2 hours night pay · 1 hour overtime": plain words, and only the parts that apply.
+function shiftHoursText(r) {
+  const p = [`${hrsWord(r.reg)}${r.ot > 0 ? ' regular' : ''}`];
+  if (r.nd > 0) p.push(`${hrsWord(r.nd)} night pay`);
+  if (r.ot > 0) p.push(`${hrsWord(r.ot)} overtime`);
+  return p.join(' · ');
+}
+// What is set under "More options", so nothing that changes the pay is out of sight.
+function syncMoreSummary(v) {
+  const opt = $('m-mult').selectedOptions && $('m-mult').selectedOptions[0];
+  const p = [opt ? opt.textContent : 'Regular day', modalBrk > 0 ? `${modalBrk === 60 ? '1 hour' : modalBrk + ' min'} break` : 'No break'];
+  if (modalStatus !== 'worked') p.push(modalStatus === 'scheduled' ? 'Planned' : 'Off');
+  if (v.lateMin > 0) p.push(`${v.lateMin} min late`);
+  if (v.earlyMin > 0) p.push(`Left ${v.earlyMin} min early`);
+  setText($('m-more-sum'), p.join(' · '));
+  // Long shifts usually have an unpaid break; forgetting it would show too much pay.
+  $('m-brk-hint').classList.toggle('hidden', !(modalBrk === 0 && modalStatus !== 'cancelled' && v.r && v.r.reg + v.r.ot >= 8));
+}
+function openMoreAtBreak() { $('m-more').open = true; $('m-break').scrollIntoView({ block: 'center', behavior: isLiteActive() ? 'auto' : 'smooth' }); }
 function updatePreview() {
   const v = readModal();
+  syncMoreSummary(v);
   const nextDay = tmin(v.end) < tmin(v.start);
   $('m-next').classList.toggle('hidden', !nextDay);
   if ($('m-next-ex')) $('m-next-ex').classList.toggle('hidden', !nextDay);
   setText($('m-gross-lbl'), modalStatus === 'cancelled' ? 'Cancelled' : (modalStatus === 'scheduled' ? 'Planned pay' : 'Gross pay'));
   setText($('m-gross'), modalStatus === 'cancelled' ? '₱0.00' : (v.r ? peso(v.r.gross) : '₱0.00'));
   if ($('m-rate-btn')) setText($('m-rate-btn'), `${peso(v.rate)}/hr`);
-  const spTxt = (v.r && v.r.splitApplied) ? ` · 12AM split ${v.mult}×→${v.r.nextMult}×` : '';
-  const ltTxt = v.lateMin > 0 ? ` · −${v.lateMin}m late` : '';
-  setText($('shift-hint'), modalStatus === 'cancelled' ? 'Excluded from pay & hours (kept in log history)' : (v.r ? `${fh(v.r.reg)} reg · ${fh(v.r.nd)} ND · ${fh(v.r.ot)} OT${ltTxt}${spTxt}` : 'End time must differ from start time'));
+  const spTxt = (v.r && v.r.splitApplied) ? ' · pay rate changes at 12 AM' : '';
+  const ltTxt = v.lateMin > 0 ? ` · ${v.lateMin} min late` : '';
+  setText($('shift-hint'), modalStatus === 'cancelled' ? 'Excluded from pay & hours (kept in log history)' : (v.r ? `${shiftHoursText(v.r)}${ltTxt}${spTxt}` : 'End time must differ from start time'));
   const P = periodOf(v.date), shortLbl = P.label.replace(/,\s*\d{4}$/, ''); setText($('m-cut'), `${P.badge} · ${shortLbl}`);
   syncPresetChips();
 }
@@ -2728,6 +2773,8 @@ function renderPresets() {
   });
   h +=
        `<button type="button" class="fchip" onclick="extendEnd(1)" style="color:var(--accent-text);border-color:var(--accent-soft-border);background:var(--accent-soft)">+1h</button>`;
+  // The shortcut row appears once there are real shifts or saved hours to repeat.
+  box.classList.toggle('hidden', !pinned.length && !learned.length);
   setHTML(box, h); syncPresetChips();
 }
 // A preset chip is highlighted only when the form really matches it (times, break and, if it has one, its label).
@@ -2747,15 +2794,15 @@ function pinCurrentPreset() {
   const label = $('m-note').value.trim(), brk = modalBrk || 0;
   if (!Array.isArray(settings.customPresets)) settings.customPresets = [];
   const sig = `${start}|${end}|${brk}|${label.toLowerCase()}`;
-  if (settings.customPresets.some(p => `${p.start}|${p.end}|${p.brk || 0}|${(p.label || '').toLowerCase()}` === sig)) return toast('Already pinned');
+  if (settings.customPresets.some(p => `${p.start}|${p.end}|${p.brk || 0}|${(p.label || '').toLowerCase()}` === sig)) return toast('You already saved these hours');
   settings.customPresets.unshift({ start, end, brk, label });
   if (settings.customPresets.length > 6) settings.customPresets.pop();
-  persistSettings(); renderPresets(); toast('Preset pinned');
+  persistSettings(); renderPresets(); toast('Shortcut saved');
 }
 function removePreset(idx) {
   if (!Array.isArray(settings.customPresets)) return;
   const [gone] = settings.customPresets.splice(idx, 1); persistSettings(); renderPresets();
-  toast('Preset removed', { label: 'Undo', fn: () => { settings.customPresets.splice(idx, 0, gone); persistSettings(); renderPresets(); } });
+  toast('Shortcut removed', { label: 'Undo', fn: () => { settings.customPresets.splice(idx, 0, gone); persistSettings(); renderPresets(); } });
 }
 function renderStationChips() {
   const box = $('m-stations'); if (!box) return;
@@ -2924,7 +2971,7 @@ function renderBulkPresets() {
   shifts.forEach(s => { if (!s.startTime || !s.endTime) return; const lbl = (s.note || '').trim(), k = `${s.startTime}|${s.endTime}|${s.breakMin || 0}|${lbl.toLowerCase()}`; if (seen.has(k)) return; const cur = freq.get(k) || { start: s.startTime, end: s.endTime, brk: s.breakMin || 0, label: lbl, c: 0 }; cur.c++; freq.set(k, cur); });
   _bkPresetItems = [...pinned.slice(0, 4), ...[...freq.values()].sort((a, b) => b.c - a.c).slice(0, 3)];
   let h = _bkPresetItems.map((p, i) => `<button type="button" class="fchip" onclick="applyBulkPreset(${i})">${esc(p.label ? p.label + ' · ' : '')}${shortT(p.start)}–${shortT(p.end)}</button>`).join('');
-  if (!h) h = `<button type="button" class="fchip" onclick="$('bk-start').value='16:00';$('bk-end').value='22:00';setBulkBreak(0)">6h (4p–10p)</button><button type="button" class="fchip" onclick="$('bk-start').value='18:00';$('bk-end').value='00:00';setBulkBreak(0)">6h ND (6p–12a)</button><button type="button" class="fchip" onclick="$('bk-start').value='08:00';$('bk-end').value='17:00';setBulkBreak(60)">8h + 1h break</button>`;
+  if (!h) h = `<button type="button" class="fchip" onclick="$('bk-start').value='16:00';$('bk-end').value='22:00';setBulkBreak(0)">6h (4p–10p)</button><button type="button" class="fchip" onclick="$('bk-start').value='18:00';$('bk-end').value='00:00';setBulkBreak(0)">6h night (6p–12a)</button><button type="button" class="fchip" onclick="$('bk-start').value='08:00';$('bk-end').value='17:00';setBulkBreak(60)">8h + 1h break</button>`;
   setHTML(box, h);
 }
 function renderBulkWeek() {
@@ -4550,7 +4597,7 @@ async function viewPayslip() {
     x.fillText(`+ ${peso(D.gigPaid)} paid side gigs (Total pool: ${peso(D.netAll)})`, 124, 406);
   } else {
     x.fillStyle = K.t3; x.font = '500 22px Inter, sans-serif';
-    x.fillText(`${fh(t.reg)} reg · ${fh(t.ndH)} night · ${fh(t.otH)} OT`, 124, 406);
+    x.fillText(`${fh(t.reg)} reg · ${fh(t.ndH)} night · ${fh(t.otH)} overtime`, 124, 406);
   }
   // 3-Column Hairline Metrics Strip
   const mY = 464, colW = (W - 176) / 3;
@@ -5008,7 +5055,7 @@ function finishSetup(skip) { setTimeout(syncInstallUi, 1500);
     _pm.clear(); _pdc.clear(); selKey = curPeriod().key;
     persistSettings(); syncSettingsUI();
   }
-  try { localStorage.setItem(TOUR_KEY, '1'); } catch (e) {}
+  try { localStorage.setItem(TOUR_KEY, '1'); localStorage.setItem(HOME_START_KEY, '1'); } catch (e) {}
   closeSheet('setup-sheet'); render();
   if (skip) toast('You can set your pay in Settings'); else toast('All set! Tap + after each shift', { label: 'Quick tour', fn: startTour });
 }
@@ -5397,7 +5444,7 @@ function printStatement(kind) {
       `<div class="pr-meta"><b>${esc(P.label)}</b><br>${esc(job ? job.name : 'Main Payroll')} · ${peso(settings.hourlyRate)}/hr</div></div>` +
       `<div class="pr-net"><div><div class="pr-sub">NET TAKE-HOME PAY</div><strong>${peso(D.net)}</strong></div>` +
       `<div class="pr-meta">${t.n} shift${t.n === 1 ? '' : 's'} · ${fh(t.hrs)}${D.gigPaid > 0 ? `<br>+ ${peso(D.gigPaid)} paid side gigs` : ''}</div></div>` +
-      `<div class="pr-grid"><div><span>Gross Earnings</span><b>${peso(D.grossAll)}</b></div><div><span>Total Deductions</span><b>−${peso(d.total)}</b></div><div><span>Hours (Reg / ND / OT)</span><b>${fh(t.reg)} / ${fh(t.ndH)} / ${fh(t.otH)}</b></div></div>` +
+      `<div class="pr-grid"><div><span>Gross Earnings</span><b>${peso(D.grossAll)}</b></div><div><span>Total Deductions</span><b>−${peso(d.total)}</b></div><div><span>Hours (Regular / Night / Overtime)</span><b>${fh(t.reg)} / ${fh(t.ndH)} / ${fh(t.otH)}</b></div></div>` +
       `<div class="pr-sec">Earnings &amp; Deductions</div>` +
       `<table class="pr-tbl"><thead><tr><th>Line Item</th><th>Amount (PHP)</th></tr></thead><tbody>` +
       `<tr><td>Basic regular pay</td><td>${peso(t.dispBasic !== undefined ? t.dispBasic : t.basic)}</td></tr>` +

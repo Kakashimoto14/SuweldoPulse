@@ -108,7 +108,8 @@ const api = vm.runInContext(`({
   calcPay, totals, ndOverlapMin, holidayFor, nextDayMultFor, periodOf, periodData,
   shiftsIn, estimateStatutory, computeSmart13th, parseScheduleText, resolveTimeRange, semver, sanitizeRestoredSettings,
   recalcDay, getShifts: () => shifts, periodFromKey, normalizeCompactTimes, easterSunday, holyWeekFor, ndOptionValue,
-  weeksEndingIn, sanitizeHolidayPack, unworkedRegularHolidays, suggestedHolidayPay, normalizeExpenses, readStoredJSON, dayTypeName, baseHolidayFor
+  weeksEndingIn, sanitizeHolidayPack, unworkedRegularHolidays, suggestedHolidayPay, normalizeExpenses, readStoredJSON, dayTypeName, baseHolidayFor,
+  homeStage, shiftHoursText, HOME_START_KEY
 })`, ctx);
 
 let passed = 0;
@@ -775,6 +776,32 @@ test('Android: a stopped web view is rebuilt, and the app link file has a real f
   assert.ok(/onRenderProcessGone\(WebView v, RenderProcessGoneDetail detail\)/.test(java));
   const links = JSON.parse(fs.readFileSync(path.join(ROOT, '.well-known/assetlinks.json'), 'utf8'));
   assert.ok(links[0].target.sha256_cert_fingerprints.every(f => /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/.test(f)));
+});
+
+test('Simple Home: only for new users, grows as they log, and never comes back', () => {
+  const ls = ctx.localStorage, saved = api.getShifts(), one = { id: 1, date: '2026-12-21' };
+  api.setShifts([]);
+  ls.removeItem(api.HOME_START_KEY);
+  assert.strictEqual(api.homeStage(), 'full', 'existing users keep the full Home');
+  ls.setItem(api.HOME_START_KEY, '1');
+  api.setSettings({ bills: [], vaults: [], jobs: [] });
+  assert.strictEqual(api.homeStage(), 'empty');
+  api.setShifts([one]);
+  assert.strictEqual(api.homeStage(), 'some');
+  api.setShifts([one, one, one]);
+  assert.strictEqual(api.homeStage(), 'full');
+  api.setShifts([]);
+  assert.strictEqual(api.homeStage(), 'full', 'deleting shifts does not hide cards again');
+  api.setShifts(saved);
+});
+
+test('Log shift: short main form, hidden settings stay summarised, plain words', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const form = html.slice(html.indexOf('id="m-shift-form"'), html.indexOf('id="m-gig-form"')), more = form.indexOf('id="m-more"');
+  ['m-date', 'm-holiday', 'm-start', 'm-end', 'm-brk-hint', 'm-note'].forEach(id => assert.ok(form.indexOf(`id="${id}"`) >= 0 && form.indexOf(`id="${id}"`) < more, id + ' on the main form'));
+  ['m-more-sum', 'm-mult', 'm-break', 'm-status', 'm-late', 'm-early'].forEach(id => assert.ok(form.indexOf(`id="${id}"`) > more, id + ' under More options'));
+  assert.strictEqual(api.shiftHoursText({ reg: 8, nd: 2, ot: 1 }), '8 hours regular · 2 hours night pay · 1 hour overtime');
+  assert.strictEqual(api.shiftHoursText({ reg: 6, nd: 0, ot: 0 }), '6 hours');
 });
 
 console.log(`\nAll ${passed} SweldoPulse QA tests finished.`);

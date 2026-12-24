@@ -829,3 +829,15 @@ details.set-group>.sg-body{padding:0 15px 15px}
 @supports (-webkit-touch-callout: none){
   .field,.money-field input,.io-note-in{font-size:16px}
 }
+
+/* Simple Home for new users: only what matters until there is something to show */
+.start-box,.start-all{display:none}
+.start-empty .start-box{display:grid;gap:10px;padding:18px 16px;border-radius:var(--r-lg);background:var(--card);border:1px solid var(--line);text-align:center}
+.start-t{font-size:17px;font-weight:700;letter-spacing:-.01em;color:var(--t1)}
+.start-s{font-size:13.5px;color:var(--t2);margin-bottom:4px}
+.start-empty .start-all,.start-some .start-all{display:block;align-self:center;margin:4px auto 0;min-height:44px}
+.start-empty .switcher,.start-empty .desk-grid,.start-empty .w-top,.start-empty .spark-box,.start-empty .w-strip,.start-empty .w-goal,.start-empty .ring-wrap{display:none}
+.start-empty .bcard,.start-some .bcard,.start-some #trend-card,.start-some .timer-bar:not(.live),.start-empty #backup-nag,.start-some #backup-nag{display:none}
+.no-gigs .acct-tabs,.no-gigs #hero-gig{display:none}
+.brk-hint{justify-self:start;align-self:flex-start;text-align:left;padding:0;min-height:32px}
+.adv-group>summary small{overflow-wrap:anywhere}
