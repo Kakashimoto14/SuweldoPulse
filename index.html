@@ -25,6 +25,32 @@
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <link rel="apple-touch-icon" href="icon-192.png">
 <script>
+/* Web only. Two extra modes, decided before anything reads storage:
+   - ?demo        sample data. localStorage is swapped for an in-memory copy and IndexedDB is switched off,
+                  so the demo can never read or change a visitor's real records.
+   - first visit  shows the welcome page (welcome.js) instead of an empty app. */
+(function(){
+ if(window.AndroidBridge||window.iOSBridge)return;
+ var d=document.documentElement;
+ if(/[?&]demo\b/.test(location.search)){
+  var mem={},hid=function(k,v){Object.defineProperty(mem,k,{value:v});};
+  hid('getItem',function(k){return Object.prototype.propertyIsEnumerable.call(mem,k)?mem[k]:null;});
+  hid('setItem',function(k,v){mem[k]=String(v);});
+  hid('removeItem',function(k){if(Object.prototype.propertyIsEnumerable.call(mem,k))delete mem[k];});
+  hid('clear',function(){Object.keys(mem).forEach(function(k){delete mem[k];});});
+  try{Object.defineProperty(window,'localStorage',{value:mem});Object.defineProperty(window,'indexedDB',{value:undefined});}catch(e){}
+  if(window.localStorage!==mem||window.indexedDB!==undefined){location.replace('./');return;}
+  mem.setItem('sweldo_pulse_settings_v2','{"themeMode":"dark"}');
+  window.SP_DEMO=true;d.classList.add('demo');return;
+ }
+ try{
+  var app=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
+  var sh=localStorage.getItem('sweldo_pulse_shifts_v2');
+  if(!app&&!location.hash&&!localStorage.getItem('sweldo_pulse_tour_done_v1')&&!localStorage.getItem('sweldo_pulse_lock_v1')&&(!sh||sh==='[]'))d.classList.add('first-visit');
+ }catch(e){}
+})();
+</script>
+<script>
 /* Pre-paint boot: lock + theme + low-end lite detection before first frame. */
 (function(){var d=document.documentElement;try{
  if(localStorage.getItem('sweldo_pulse_lock_v1'))d.classList.add('locked');
@@ -128,6 +154,7 @@ if(window.AndroidBridge){
 </div>
 <div id="sp-veil"></div>
 
+<div id="demo-bar"><span><b>Live demo:</b> sample data, nothing is saved.</span><a href="./#setup">Use it for real</a></div>
 <div id="app">
   <aside class="sidebar" aria-label="Sidebar navigation">
     <div class="sb-brand">

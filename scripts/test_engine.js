@@ -661,6 +661,37 @@ test('v3.0.0 UI/UX Overhaul: holiday visibility, quick dates, 44px targets, 12px
 });
 
 
+test('Web welcome page & live demo: sample data can never touch real records, native apps never see either', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
+  const gate = html.slice(html.indexOf('/* Web only.'), html.indexOf('/* Pre-paint boot'));
+  const code = gate.slice(gate.indexOf('(function(){'), gate.lastIndexOf('</script>'));
+  assert.ok(gate.length > 0 && code.includes('SP_DEMO'), 'gate script runs before anything reads storage');
+  for (const f of ['demo.js', 'welcome.js', 'welcome.css']) assert.ok(sw.includes("'./" + f + "'") && fs.existsSync(path.join(ROOT, f)), f + ' is cached for offline use');
+  const run = (search, extra = {}, seed = {}) => {
+    const real = makeStorage(); Object.entries(seed).forEach(([k, v]) => real.setItem(k, v));
+    const cls = new Set(), w = { Object, String, navigator: {}, document: { documentElement: { classList: { add: c => cls.add(c) } } }, location: { search, hash: '', replaced: '', replace(u) { this.replaced = u; } }, ...extra };
+    w.window = w; w.matchMedia = () => ({ matches: false });
+    Object.defineProperty(w, 'localStorage', { value: real, configurable: true });
+    Object.defineProperty(w, 'indexedDB', { value: {}, configurable: true });
+    vm.runInNewContext(code, w);
+    return { w, cls, real };
+  };
+  const key = 'sweldo_pulse_shifts_v2';
+  const demo = run('?demo', {}, { [key]: '[{"id":1}]' });
+  assert.ok(demo.w.SP_DEMO && demo.w.localStorage !== demo.real && demo.w.indexedDB === undefined, 'demo swaps storage');
+  assert.strictEqual(demo.w.localStorage.getItem(key), null, 'demo cannot read real shifts');
+  demo.w.localStorage.setItem(key, '[]'); demo.w.localStorage.clear();
+  assert.strictEqual(demo.w.localStorage.getItem(key), null);
+  assert.strictEqual(demo.real.getItem(key), '[{"id":1}]', 'real shifts untouched');
+  assert.ok(run('').cls.has('first-visit'), 'new web visitor sees the welcome page');
+  assert.ok(!run('', {}, { [key]: '[{"id":1}]' }).cls.has('first-visit'), 'existing user goes straight to the app');
+  for (const bridge of ['AndroidBridge', 'iOSBridge']) {
+    const n = run('?demo', { [bridge]: {} });
+    assert.ok(!n.cls.size && !n.w.SP_DEMO && n.w.localStorage === n.real, bridge + ' keeps the normal app');
+  }
+});
+
 test('PH Statutory Protocol (2026–2027): 2nd-cutoff actuals, smart 1st-cutoff memory, Pag-IBIG true-up, SSS MPF & BIR TRAIN', () => {
   api.setJobFilter('all');
   // 1. Aaron Dec 16-31 real case in 'last' (2nd cutoff only) mode: Dec 1-15 (2104.95) + Dec 16-31 (3569.50) = 5674.45 -> MSC 5500 -> SSS 275 (NOT 350!)

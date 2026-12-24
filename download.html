@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="theme-color" content="#0B0D12">
+<meta name="theme-color" content="#07090D">
 <title>Download SweldoPulse — Android &amp; iOS</title>
 <meta name="description" content="Install SweldoPulse free on Android or iPhone. Track shifts, Philippine SSS/PhilHealth/Pag-IBIG/tax deductions, 13th-month pay, and budgets offline.">
 <meta property="og:type" content="website">
@@ -16,20 +16,20 @@
 @font-face{font-family:'Inter';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/inter-latin-400-normal.woff2) format('woff2')}
 @font-face{font-family:'Inter';font-style:normal;font-weight:600;font-display:swap;src:url(fonts/inter-latin-600-normal.woff2) format('woff2')}
 @font-face{font-family:'Inter';font-style:normal;font-weight:700;font-display:swap;src:url(fonts/inter-latin-700-normal.woff2) format('woff2')}
-:root{--bg:#F4F5F8;--card:#FFFFFF;--sub:#EEF0F5;--line:#E2E6EE;--t1:#0B0F19;--t2:#475569;--t3:#64748B;--ac:#4F46E5;--ok:#047857;--ok-bg:rgba(5,150,105,.12);--warn:#B45309;--warn-bg:rgba(217,119,6,.12)}
-@media (prefers-color-scheme:dark){:root{--bg:#0B0D12;--card:#12151E;--sub:#191E2A;--line:#232938;--t1:#F5F7FA;--t2:#B6C0D0;--t3:#8895AA;--ac:#6366F1;--ok:#34D399;--ok-bg:rgba(16,185,129,.16);--warn:#FBBF24;--warn-bg:rgba(245,158,11,.16)}}
+:root{color-scheme:dark;--bg:#07090D;--card:#0B0E14;--sub:#161B26;--line:#1E2430;--t1:#F6F7F9;--t2:#A9B3C3;--t3:#7F8A9C;--ac:#F5A524;--ac-fg:#0B0D12;--warn:#FBBF24;--warn-bg:rgba(245,158,11,.14)}
 *{box-sizing:border-box;margin:0}
 body{background:var(--bg);color:var(--t1);font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:14px;line-height:1.5;min-height:100dvh;padding:calc(20px + env(safe-area-inset-top,0px)) 16px calc(36px + env(safe-area-inset-bottom,0px))}
-.wrap{max-width:780px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+.wrap{max-width:980px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
 .top{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .brand{display:flex;align-items:center;gap:11px;text-decoration:none;color:var(--t1)}
 .brand img{width:40px;height:40px;border-radius:12px;border:1px solid var(--line)}
 .brand b{font-size:17px;letter-spacing:-.02em;display:block;line-height:1.15}
 .brand span{font-size:11.5px;color:var(--t3)}
-.pill{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px;border-radius:99px;font-size:11.5px;font-weight:700;background:var(--ok-bg);color:var(--ok)}
-.hero{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px 20px;display:flex;flex-direction:column;gap:10px}
-.hero h1{font-size:clamp(22px,5.5vw,30px);line-height:1.16;letter-spacing:-.03em}
-.hero p{color:var(--t2);max-width:58ch}
+.pill{font-size:13px;font-weight:600;color:var(--t2)}
+:focus-visible{outline:2px solid var(--ac);outline-offset:3px}
+.hero{padding:clamp(28px,7vh,72px) 0 clamp(14px,3vh,28px);display:flex;flex-direction:column;gap:14px}
+.hero h1{font-size:clamp(38px,6.4vw,68px);line-height:.98;letter-spacing:-.05em;max-width:12ch}
+.hero p{color:var(--t2);max-width:52ch;font-size:16px}
 .inapp{padding:12px 14px;border-radius:14px;background:var(--warn-bg);color:var(--warn);font-size:13px;font-weight:600;display:none}
 .inapp.on{display:block}
 .grid{display:grid;grid-template-columns:1fr;gap:14px}
@@ -39,9 +39,9 @@ body{background:var(--bg);color:var(--t1);font-family:Inter,-apple-system,BlinkM
 .ch{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .ch h2{font-size:17px;letter-spacing:-.02em}
 .tag{font-size:11px;font-weight:700;padding:3px 9px;border-radius:8px;background:var(--sub);color:var(--t2)}
-.tag.on{background:var(--ac);color:#fff}
+.tag.on{background:var(--ac);color:var(--ac-fg)}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:12px;font-size:14px;font-weight:600;text-decoration:none;border:1px solid transparent;cursor:pointer;width:100%}
-.btn.primary{background:var(--ac);color:#fff}
+.btn.primary{background:var(--ac);color:var(--ac-fg)}
 .btn.ghost{background:var(--sub);color:var(--t1);border-color:var(--line)}
 .steps{padding-left:18px;color:var(--t2);font-size:13px;display:flex;flex-direction:column;gap:5px}
 .steps b{color:var(--t1)}
@@ -58,12 +58,12 @@ summary{cursor:pointer;font-weight:600;color:var(--t1)}
       <img src="icon-192.png" alt="SweldoPulse icon">
       <div><b>SweldoPulse</b><span id="dl-ver">v3.0.1 · Free &amp; offline</span></div>
     </a>
-    <span class="pill">100% Free · No sign-up</span>
+    <span class="pill">Free, no sign-up</span>
   </header>
 
   <section class="hero">
-    <h1>Choose your device to install SweldoPulse</h1>
-    <p>Log hourly shifts, check PH deductions (SSS, PhilHealth, Pag-IBIG &amp; tax), plan budgets, and compute 13th-month pay—completely offline on Android or iPhone.</p>
+    <h1>Put SweldoPulse on your phone.</h1>
+    <p>Log hourly shifts, check PH deductions (SSS, PhilHealth, Pag-IBIG &amp; tax), plan budgets, and work out your 13th-month pay, all offline on Android or iPhone.</p>
     <div class="inapp" id="inapp-warn">Opened inside Facebook, Messenger, or TikTok? Tap the menu (⋯) and choose <strong>Open in Safari</strong> (iPhone) or <strong>Open in Chrome</strong> (Android) to install smoothly.</div>
   </section>
 
@@ -82,7 +82,7 @@ summary{cursor:pointer;font-weight:600;color:var(--t1)}
 
     <article class="card" id="card-ios">
       <div class="ch"><h2>iPhone &amp; iPad (iOS)</h2><span class="tag" id="tag-ios">Free · No expiry</span></div>
-      <p style="color:var(--t2);font-size:13px">Install directly from Safari for free—zero computer needed, works offline, and updates automatically without a 7-day sideload limit.</p>
+      <p style="color:var(--t2);font-size:13px">Install directly from Safari for free. No computer needed. It works offline and updates automatically without a 7-day sideload limit.</p>
       <a class="btn primary" href="./index.html#install-ios">Install Free via Safari</a>
       <ol class="steps">
         <li>Open SweldoPulse in <b>Safari</b> on your iPhone or iPad.</li>

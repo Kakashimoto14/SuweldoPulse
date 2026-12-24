@@ -33,7 +33,7 @@ const fmtDay = ds => { const d = pd(ds); return `${DOW[d.getDay()]}, ${MON[d.get
 let shifts = [], gigs = [], expenses = [], debts = [];
 let settings = {
   hourlyRate: 73.75, calabarzonArea: '73.75', schedule: 'semi', sss: 0, philhealth: 0, pagibig: 0, tax: 0, otherDed: 0,
-  accentTheme: 'indigo', darkMode: false, themeMode: '', budgetNeeds: 70, budgetWants: 20, budgetSavings: 10,
+  accentTheme: 'mono', darkMode: false, themeMode: '', budgetNeeds: 70, budgetWants: 20, budgetSavings: 10,
   notifEnabled: false, notifTime: '22:00', lastNotifDate: '', goal: 0, deductMode: 'first', statMinGross: 2000, mwe: true, autoDeduct: null, hide: false, payLag: 0, repo: '', lastUpd: 0,
   last: { start: '16:00', end: '22:00', brk: 0 },
   cutoffData: {}, customPresets: [], vaults: [], bills: [], incomeScope: 'all',
@@ -171,6 +171,8 @@ function loadState() {
   const unpriced = [...new Set(shifts.filter(s => !(s.gross > 0) && s.startTime && s.endTime).map(s => s.date))];
   if (unpriced.length) { unpriced.forEach(recalcDay); repairedIds = true; }
   if (repairedIds) { safeSetItem(SHIFTS_KEY, JSON.stringify(shifts)); }
+  // Only new installs start with the mono accent. Anyone who already has data keeps the indigo they are used to.
+  if (parsed ? !parsed.accentTheme : shifts.length) settings.accentTheme = 'indigo';
 }
 function uniqueIdOf(rawId, seen, onRepair) {
   const n = Number(rawId);
@@ -1435,7 +1437,8 @@ function renderHome() {
     }
     setText($('g-txt'), gLabel); $('g-fill').style.transform = `scaleX(${pc / 100})`;
   }
-  const W = Math.max(200, Math.min(document.documentElement.clientWidth || 360, innerWidth >= 768 ? 420 : 500) - 56), ti = isCur ? dayRange(P).indexOf(td) : (isPast ? dayRange(P).length - 1 : -1);
+  const boxW = $('spark-box') ? $('spark-box').clientWidth : 0; // 0 while the Home view is hidden
+  const W = innerWidth >= 768 && boxW > 0 ? boxW : Math.max(200, Math.min(document.documentElement.clientWidth || 360, innerWidth >= 768 ? 420 : 500) - 56), ti = isCur ? dayRange(P).indexOf(td) : (isPast ? dayRange(P).length - 1 : -1);
   renderSpark(P, D.list.filter(isShiftActive), ti, W, 'spark', s => s.gross);
 
   // Slide 1: Sibling Side Gigs Account Card (Unified Fintech Theme)
@@ -1474,8 +1477,10 @@ function renderHome() {
   // Recent activity (shifts + side gigs)
   const recItems = [...D.list.map(s => ({ k: 's', date: s.date, id: s.id, st: s.startTime || '', o: s })), ...D.gList.map(g => ({ k: 'g', date: g.date, id: g.id, st: g.startTime || '23:59', o: g }))]
     .sort((a, b) => b.date.localeCompare(a.date) || b.st.localeCompare(a.st) || b.id - a.id);
-  const rec = recItems.slice(0, 3);
-  setText($('recent-h'), 'Recent');
+  // "Recent" means already worked. Planned shifts show here only when nothing has happened yet in this cutoff.
+  const doneItems = recItems.filter(x => x.date <= td);
+  const rec = (doneItems.length ? doneItems : recItems).slice(0, 3);
+  setText($('recent-h'), doneItems.length || !recItems.length ? 'Recent' : 'Planned');
   setHTML($('recent-list'), rec.length ? rec.map(x => x.k === 'g' ? gigRow(x.o, false) : shiftRow(x.o, false)).join('') : `<div class="empty"><b>Nothing logged yet</b>Tap “Log shift” or “Log week” to see your pay build up.</div>`);
   const lb = +localStorage.getItem(BK_KEY) || 0, nag = $('backup-nag'), need = shifts.length && (!lb || Date.now() - lb > 14 * 864e5);
   nag.classList.toggle('hidden', !need); if (need) setText(nag, `⚠ ${lb ? 'Last backup was over 2 weeks ago' : 'You have no backup yet'} — tap to back up`);
@@ -2340,10 +2345,10 @@ function jumpPairedFirstCutoff() {
   if (fk) { selectPeriod(fk); toast('Opened paired 1st cutoff'); }
 }
 let _rq = 0;
-const dirty = { home: true, shifts: true, deductions: true, insights: true };
+const dirty = { home: true, budget: true, shifts: true, deductions: true, insights: true };
 const RENDERERS = { home: () => renderHome(), budget: () => renderHome(), shifts: () => renderShifts(), deductions: () => renderPayslip(), insights: () => renderInsights() };
-function renderView(v) { const k = v === 'budget' ? 'home' : v; if (!RENDERERS[v] || !dirty[k]) return; dirty[k] = false; RENDERERS[v](); }
-function doRender() { _rq = 0; buildPeriods(); dirty.home = dirty.shifts = dirty.deductions = dirty.insights = true; renderView(curView); }
+function renderView(v) { if (!RENDERERS[v] || !dirty[v]) return; dirty[v] = false; RENDERERS[v](); }
+function doRender() { _rq = 0; buildPeriods(); dirty.home = dirty.budget = dirty.shifts = dirty.deductions = dirty.insights = true; renderView(curView); }
 function render() { if (!_rq) _rq = requestAnimationFrame(doRender); }
 function renderNow() { cancelAnimationFrame(_rq); doRender(); }
 
@@ -4962,7 +4967,7 @@ function dismissSplash() { const el = $('sp-splash'); if (!el || splashDone) ret
 function afterSplash() {
   initWebStats(); syncSupportBtn(); syncInstallUi();
   try { if (localStorage.getItem(TOUR_KEY)) setTimeout(maybeAskSupport, 4000); } catch (e) {}
-  let first = false; try { first = !localStorage.getItem(TOUR_KEY) && !shifts.length; } catch (e) {} if (first && !lockVisible() && location.hash !== '#install-ios') openSetup(); }
+  let first = false; try { first = !localStorage.getItem(TOUR_KEY) && !shifts.length; } catch (e) {} if (first && !lockVisible() && location.hash !== '#install-ios' && !root.classList.contains('first-visit')) openSetup(); }
 /* ---- First-run setup: 3 questions, then straight to logging ---- */
 let _su = { unit: 'day', sched: 'semi' };
 function openSetup() {
@@ -5014,6 +5019,7 @@ function finishSetup(skip) { setTimeout(syncInstallUi, 1500);
 }
 function initBrand() {
   const sp = $('sp-splash'); let seen = false; try { seen = sessionStorage.getItem('sp_splash_seen') === '1'; } catch (e) {}
+  if (root.classList.contains('first-visit')) return; // the splash stays up until welcome.js is ready
   if (root.classList.contains('locked') || seen) { sp.remove(); splashDone = true; setTimeout(afterSplash, 300); return; }
   setTimeout(dismissSplash, matchMedia('(prefers-reduced-motion: reduce)').matches ? 500 : 1300);
 }
@@ -5508,6 +5514,7 @@ async function hydrateFromIDB() {
     const damaged = _recoveredKeys.length;
     _recoveredKeys = [];
     loadState(); syncSettingsUI(); renderNow();
+    if (shifts.length && root.classList.contains('first-visit')) closeWelcome();
     toast(damaged ? 'Damaged data was repaired from your on-device copy ✓' : 'Restored data safely from IndexedDB ✓');
   } else if (_recoveredKeys.length) {
     _recoveredKeys = [];
@@ -6015,4 +6022,19 @@ function boot() {
 if ('serviceWorker' in navigator && !window.AndroidBridge) window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
 document.addEventListener('click', e => { spawnTapRipple(e); if (settings.haptics !== false && e.target.closest('button,.shift,.fab')) { if (window.iOSBridge && iOSBridge.haptic) iOSBridge.haptic(6); else if (navigator.vibrate) navigator.vibrate(6); } }, true);
 function toggleHaptics() { settings.haptics = !!($('set-haptics') && $('set-haptics').checked); persistSettings(); toast(settings.haptics ? 'Tap vibration on' : 'Tap vibration off'); }
-boot();
+/* ---- Web welcome page and live demo (both are web only, see the first script in index.html) ---- */
+function closeWelcome() {
+  root.classList.remove('first-visit');
+  const w = $('welcome'); if (w) w.remove();
+  dismissSplash();
+  applyTheme(); renderNow(); // the app was hidden until now, so size its charts for the real width
+  scrollTo(0, 0);
+}
+function loadExtra(src, ok, fail) {
+  const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = fail; document.head.appendChild(s);
+}
+if (window.SP_DEMO) loadExtra('./demo.js', () => { try { seedDemo(); } catch (e) { console.error(e); } boot(); }, boot);
+else {
+  boot();
+  if (root.classList.contains('first-visit')) loadExtra('./welcome.js', () => { try { openWelcome(); } catch (e) { console.error(e); closeWelcome(); } }, closeWelcome);
+}
