@@ -224,6 +224,13 @@ if(window.AndroidBridge){
         </div>
       </div>
 
+      <div class="start-box" id="start-box">
+        <p class="start-t">See what you’ll take home</p>
+        <p class="start-s" id="start-sub">Add a shift and your pay shows up here.</p>
+        <button type="button" class="btn primary block press" onclick="startFirstLog()"><svg class="ic sm"><use href="#i-plus"/></svg><span id="start-btn">Log your first shift</span></button>
+        <button type="button" class="btn ghost block press" onclick="startTour()">Show me around</button>
+      </div>
+
       <div class="desk-grid">
         <div class="desk-col">
           <div class="qa">
@@ -282,6 +289,7 @@ if(window.AndroidBridge){
         </div>
       </div>
       <button type="button" class="note hidden" id="backup-nag" onclick="openBackup('export')" style="text-align:left;color:var(--warn);font-weight:600"></button>
+      <button type="button" class="link start-all" onclick="showFullHome()">Show everything on Home</button>
     </section>
 
     <!-- ================= BUDGET ================= -->
@@ -976,18 +984,15 @@ if(window.AndroidBridge){
 
     <div id="m-shift-form" class="stack" style="gap:14px">
       <div class="presets" id="m-presets"></div>
-      <div class="grid2">
-        <div>
-          <div class="row between" style="margin-bottom:6px">
-            <label class="lbl" for="m-date" style="margin:0">Date</label>
-            <div class="qdate-row">
-              <button type="button" class="qdate-btn press" id="m-qd-today" onclick="setQuickShiftDate(0)">Today</button>
-              <button type="button" class="qdate-btn press" id="m-qd-yest" onclick="setQuickShiftDate(-1)">Yest.</button>
-            </div>
+      <div>
+        <div class="row between" style="margin-bottom:6px">
+          <label class="lbl" for="m-date" style="margin:0">Date</label>
+          <div class="qdate-row">
+            <button type="button" class="qdate-btn press" id="m-qd-today" onclick="setQuickShiftDate(0)">Today</button>
+            <button type="button" class="qdate-btn press" id="m-qd-yest" onclick="setQuickShiftDate(-1)">Yest.</button>
           </div>
-          <input type="date" id="m-date" class="field" onchange="onDateChange()">
         </div>
-        <div><label class="lbl" for="m-mult">Day type</label><select id="m-mult" class="field" onchange="updatePreview()"><option value="1.00">Regular day</option><option value="1.30r">Rest day · 130%</option><option value="1.30">Special · 130%</option><option value="1.50">Special + rest · 150%</option><option value="2.00">Holiday · 200%</option><option value="2.60">Holiday + rest · 260%</option><option value="3.00">2 holidays · 300%</option><option value="3.90">2 holidays + rest · 390%</option></select></div>
+        <input type="date" id="m-date" class="field" onchange="onDateChange()">
       </div>
       <div id="m-holiday" class="hol-banner hidden" role="status" aria-live="polite"></div>
       <div>
@@ -1004,24 +1009,25 @@ if(window.AndroidBridge){
           <div><label class="lbl" for="m-end-ex">Exact end <span id="m-next-ex" class="hidden" style="color:var(--accent-text)">· next day</span></label><input type="time" id="m-end-ex" class="field num" step="60" oninput="updatePreview()"></div>
         </div>
       </div>
-      <div class="grid2">
-        <div><label class="lbl">Unpaid break</label><div class="seg" id="m-break"><button type="button" data-b="0" onclick="setBreak(0)">None</button><button type="button" data-b="30" onclick="setBreak(30)">30m</button><button type="button" data-b="60" onclick="setBreak(60)">1h</button></div></div>
-        <div><label class="lbl">Status</label><div class="seg" id="m-status"><button type="button" data-s="worked" onclick="setShiftStatus('worked')">Worked</button><button type="button" data-s="scheduled" onclick="setShiftStatus('scheduled')">Plan</button><button type="button" data-s="cancelled" onclick="setShiftStatus('cancelled')">Off</button></div></div>
-      </div>
+      <button type="button" class="link brk-hint hidden" id="m-brk-hint" onclick="openMoreAtBreak()">Had an unpaid break? Add it</button>
       <div class="hidden" id="m-job-wrap"><label class="lbl" for="m-job">Workplace</label><select id="m-job" class="field" onchange="onShiftJobSelect()"></select></div>
       <div>
-        <div class="row between" style="margin-bottom:6px"><label class="lbl" for="m-note" style="margin:0">Shift title / station</label><button type="button" class="link" style="padding:0" onclick="pinCurrentPreset()">+ Save preset</button></div>
+        <div class="row between" style="margin-bottom:6px"><label class="lbl" for="m-note" style="margin:0">Shift title / station</label></div>
         <input id="m-note" class="field" style="font-weight:500" placeholder="e.g. Grill, Lobby, Prepping" autocomplete="off" oninput="syncStationHighlight()">
         <div class="st-chips" id="m-stations"></div>
       </div>
       <details class="adv-group" id="m-more">
-        <summary><div class="grow"><b>More options</b><small>Came in late, left early, break time</small></div><svg class="ic sm sg-chev"><use href="#i-d"/></svg></summary>
+        <summary><div class="grow"><b>More options</b><small id="m-more-sum">Day type, break, late or early</small></div><svg class="ic sm sg-chev"><use href="#i-d"/></svg></summary>
         <div class="adv-body">
+          <div><label class="lbl" for="m-mult">Day type</label><select id="m-mult" class="field" onchange="updatePreview()"><option value="1.00">Regular day</option><option value="1.30r">Rest day · 130%</option><option value="1.30">Special · 130%</option><option value="1.50">Special + rest · 150%</option><option value="2.00">Holiday · 200%</option><option value="2.60">Holiday + rest · 260%</option><option value="3.00">2 holidays · 300%</option><option value="3.90">2 holidays + rest · 390%</option></select></div>
+          <div><label class="lbl">Unpaid break</label><div class="seg" id="m-break"><button type="button" data-b="0" onclick="setBreak(0)">None</button><button type="button" data-b="30" onclick="setBreak(30)">30m</button><button type="button" data-b="60" onclick="setBreak(60)">1h</button></div></div>
+          <div id="m-brk-start-wrap" class="hidden"><label class="lbl" for="m-brk-start">Break starts at <span class="lbl-hint">blank = middle of shift</span></label><input type="time" id="m-brk-start" class="field num" step="60" oninput="updatePreview()"></div>
+          <div><label class="lbl">Status</label><div class="seg" id="m-status"><button type="button" data-s="worked" onclick="setShiftStatus('worked')">Worked</button><button type="button" data-s="scheduled" onclick="setShiftStatus('scheduled')">Plan</button><button type="button" data-s="cancelled" onclick="setShiftStatus('cancelled')">Off</button></div></div>
           <div class="grid2">
             <div><label class="lbl" for="m-late">Came in late</label><label class="money-field"><input id="m-late" type="number" inputmode="numeric" min="0" max="240" placeholder="0" oninput="updatePreview()"><span>min</span></label></div>
             <div><label class="lbl" for="m-early">Left early</label><label class="money-field"><input id="m-early" type="number" inputmode="numeric" min="0" max="600" placeholder="0" oninput="updatePreview()"><span>min</span></label></div>
           </div>
-          <div id="m-brk-start-wrap" class="hidden"><label class="lbl" for="m-brk-start">Break starts at <span class="lbl-hint">blank = middle of shift</span></label><input type="time" id="m-brk-start" class="field num" step="60" oninput="updatePreview()"></div>
+          <button type="button" class="btn ghost sm press" onclick="pinCurrentPreset()">Save these hours as a shortcut</button>
         </div>
       </details>
       <div class="hidden" id="m-rate-box"><div class="row between"><label class="lbl" for="m-rate" style="margin:0">Shift hourly rate override</label><button type="button" class="link" style="padding:0;font-size:12px" onclick="resetShiftRate()">Use default</button></div><label class="money-field" style="margin-top:6px"><span>₱</span><input id="m-rate" type="number" inputmode="decimal" step="0.01" min="0" oninput="updatePreview()"><span>/hr</span></label></div>
